@@ -110,7 +110,7 @@ fn not_implemented(id: &str) -> LauncherError {
         "bedrock" => "Bedrock",
         _ => id,
     };
-    LauncherError::Unsupported(format!("{name} edition is not implemented yet."))
+    LauncherError::Unsupported(format!("{name} edition is coming soon."))
 }
 
 /// Stub: Horizon, an unofficial Rust reimplementation of Java Edition.
@@ -202,8 +202,8 @@ mod tests {
     fn java_is_supported_others_are_not_yet() {
         assert!(unsupported_edition("java").is_ok());
         let err = unsupported_edition("horizon").unwrap_err();
-        assert!(err.to_string().contains("not implemented yet"));
+        assert!(err.to_string().contains("coming soon"));
         let err = unsupported_edition("bedrock").unwrap_err();
-        assert!(err.to_string().contains("not implemented yet"));
+        assert!(err.to_string().contains("coming soon"));
     }
 }

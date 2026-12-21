@@ -62,6 +62,20 @@ export const en = {
     minutes: 'min',
     hours: 'h',
   },
+  editions: {
+    title: 'Edition',
+    java: 'Java Edition',
+    javaText: 'Vanilla, Fabric, Quilt, NeoForge and Forge.',
+    horizon: 'Horizon',
+    horizonText: 'Minecraft rewritten in Rust, with its own mod format.',
+    bedrock: 'Bedrock Edition',
+    bedrockText: 'The Windows Store edition.',
+    comingSoon: 'Coming soon',
+    comingSoonTitle: '{name} is coming soon',
+    comingSoonText:
+      'Lapis supports Java Edition today. This edition will be added in a later update; nothing is installed yet.',
+    backToJava: 'Back to Java Edition',
+  },
   time: {
     justNow: 'just now',
     minutesAgo: '{n} min ago',
@@ -611,10 +625,10 @@ export const en = {
     advanced: {
       title: 'Advanced',
       experimental: 'Experimental editions',
-      experimentalText: 'Show unfinished editions such as Horizon and Bedrock in the interface. They are not implemented yet.',
+      experimentalText: 'Show upcoming editions such as Horizon and Bedrock in the interface. They are coming soon.',
       editions: 'Editions',
       editionAvailable: 'Available',
-      editionStub: 'Extension point only',
+      editionStub: 'Coming soon',
       jvmPresets: 'GC presets',
       jvmPresetsText: 'Presets used when creating instances: Balanced (G1 tuned for responsiveness), Low memory (smaller heap regions and fewer GC threads) and High performance (tuned G1 for large heaps).',
       resetSplash: 'Splash screen',

@@ -28,6 +28,10 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 
+# Locally downloaded Horizon binaries (never redistributed)
+/horizon-launcher-*.zip
+/horizon-*.exe
+
 # Temp
 *.log
 /tmp/

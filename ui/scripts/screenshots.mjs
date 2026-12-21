@@ -154,6 +154,10 @@ await shot('instance-settings');
 
 await open('/create', 1400);
 await shot('create');
+// Upcoming edition: the picker must show a clear coming-soon state.
+await page.locator('.edition-card', { hasText: 'Horizon' }).click();
+await page.waitForTimeout(500);
+await shot('create-horizon');
 
 await open('/discover', 1600);
 await shot('discover');

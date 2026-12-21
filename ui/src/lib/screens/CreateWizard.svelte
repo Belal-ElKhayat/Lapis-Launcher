@@ -44,6 +44,20 @@
   let versionSearch = $state('');
   let selectedVersion = $state<string | null>(null);
 
+  type EditionId = 'java' | 'horizon' | 'bedrock';
+  let edition = $state<EditionId>('java');
+  const EDITION_OPTIONS: {
+    id: EditionId;
+    glyph: string;
+    label: string;
+    text: string;
+    available: boolean;
+  }[] = [
+    { id: 'java', glyph: '◆', label: t.editions.java, text: t.editions.javaText, available: true },
+    { id: 'horizon', glyph: '⚡', label: t.editions.horizon, text: t.editions.horizonText, available: false },
+    { id: 'bedrock', glyph: '🧱', label: t.editions.bedrock, text: t.editions.bedrockText, available: false },
+  ];
+
   // Virtualized version list
   const ROW = 48;
   let listEl = $state<HTMLDivElement | null>(null);
@@ -184,10 +198,13 @@
     return load === 'vanilla' ? base : `${base} +`;
   }
 
+  const selectedEdition = $derived(
+    EDITION_OPTIONS.find((e) => e.id === edition) ?? EDITION_OPTIONS[0]
+  );
   const javaMajor = $derived(estimateJava(selectedVersion));
   const loaderReady = $derived(loader === 'vanilla' || (!loaderLoading && !loaderError && loaderVer !== null));
   const canNext = $derived.by(() => {
-    if (step === 0) return !!selectedVersion;
+    if (step === 0) return edition === 'java' && !!selectedVersion;
     if (step === 1) return loaderReady;
     return true;
   });
@@ -204,7 +221,7 @@
   }
 
   async function create() {
-    if (creating || !selectedVersion || !loaderReady) return;
+    if (creating || edition !== 'java' || !selectedVersion || !loaderReady) return;
     creating = true;
     try {
       const inst = await createInstance({
@@ -264,6 +281,26 @@
 
     {#if step === 0}
       <div class="step-pane fade-in">
+        <div class="edition-strip">
+          <span class="edition-strip-label">{t.editions.title}</span>
+          <div class="edition-grid" role="radiogroup" aria-label={t.editions.title}>
+            {#each EDITION_OPTIONS as ed (ed.id)}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={edition === ed.id}
+                class="edition-card {edition === ed.id ? 'selected' : ''} {ed.available ? '' : 'soon'}"
+                onclick={() => (edition = ed.id)}
+              >
+                <span class="edition-glyph" aria-hidden="true">{ed.glyph}</span>
+                <span class="edition-name">{ed.label}</span>
+                {#if !ed.available}<span class="badge badge-gold">{t.editions.comingSoon}</span>{/if}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        {#if edition === 'java'}
         <div class="pane-head">
           <h2>{t.wizard.versionTitle}</h2>
           <p class="muted">{t.wizard.versionText}</p>
@@ -374,6 +411,19 @@
             {/if}
           </aside>
         </div>
+        {:else}
+          <div class="pane-head">
+            <h2>{fmt(t.editions.comingSoonTitle, { name: selectedEdition.label })}</h2>
+            <p class="muted">{selectedEdition.text}</p>
+          </div>
+          <div class="card edition-soon">
+            <div class="soon-glyph" aria-hidden="true">{selectedEdition.glyph}</div>
+            <p class="muted soon-text">{t.editions.comingSoonText}</p>
+            <button type="button" class="btn btn-secondary" onclick={() => (edition = 'java')}>
+              {t.editions.backToJava}
+            </button>
+          </div>
+        {/if}
       </div>
     {:else if step === 1}
       <div class="step-pane fade-in">
@@ -1211,6 +1261,94 @@
     display: flex;
     gap: 10px;
   }
+  /* Edition picker */
+  .edition-strip {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .edition-strip-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .edition-grid {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .edition-card {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 42px;
+    padding: 0 14px 0 10px;
+    border-radius: var(--radius-full);
+    background: var(--surface-1);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
+  }
+  .edition-card:hover {
+    border-color: var(--border-strong);
+    color: var(--text);
+  }
+  .edition-card.soon {
+    border-style: dashed;
+  }
+  .edition-card.soon.selected {
+    border-style: solid;
+  }
+  .edition-card.selected {
+    color: var(--text);
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 3px var(--accent-softer);
+  }
+  .edition-glyph {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    border-radius: 50%;
+    background: var(--surface-2);
+  }
+  .edition-name {
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .edition-soon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 46px 24px;
+  }
+  .soon-glyph {
+    width: 76px;
+    height: 76px;
+    display: grid;
+    place-items: center;
+    font-size: 38px;
+    border-radius: 22px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .soon-text {
+    max-width: 460px;
+    line-height: 1.6;
+  }
+
   @media (max-width: 1000px) {
     .loader-grid {
       grid-template-columns: repeat(3, minmax(0, 1fr));
