@@ -24,6 +24,9 @@ pub struct DownloadItem {
     pub size: Option<u64>,
     /// Label shown in the UI; defaults to the file name.
     pub label: Option<String>,
+    /// Skip re-hashing an existing file when its size matches. Only for
+    /// content-addressed files, where the path already encodes the hash.
+    pub trust_size: bool,
 }
 
 impl DownloadItem {
@@ -36,7 +39,16 @@ impl DownloadItem {
             sha512: None,
             size: None,
             label: None,
+            trust_size: false,
         }
+    }
+
+    /// Trust an existing file whose size matches instead of re-hashing it.
+    /// Intended for content-addressed files (the destination path contains the
+    /// expected hash), so repeated launches do not re-read the whole cache.
+    pub fn trust_size(mut self) -> Self {
+        self.trust_size = true;
+        self
     }
 
     pub fn sha1(mut self, sha1: impl Into<String>) -> Self {
@@ -230,7 +242,14 @@ impl DownloadQueue {
         }
         let expected = item.expected_hashes();
         if item.dest.is_file() {
-            let already_ok = if !expected.is_empty() {
+            let size_matches = item.trust_size
+                && item.size.is_some()
+                && std::fs::metadata(&item.dest)
+                    .map(|m| Some(m.len()) == item.size)
+                    .unwrap_or(false);
+            let already_ok = if size_matches {
+                true
+            } else if !expected.is_empty() {
                 let owned: Vec<(HashAlgo, String)> =
                     expected.iter().map(|(a, h)| (*a, h.to_string())).collect();
                 let dest = item.dest.clone();

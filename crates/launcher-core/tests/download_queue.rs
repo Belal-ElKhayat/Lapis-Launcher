@@ -223,6 +223,56 @@ async fn skips_existing_file_with_matching_hash() {
 }
 
 #[tokio::test]
+async fn trusted_size_skips_hashing_content_addressed_files() {
+    let body = payload(40_000);
+    let server = spawn_server(body.clone(), 0).await;
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("file.bin");
+    // Same size but wrong content: a real hash check would reject it.
+    let mut wrong = body.clone();
+    wrong[0] ^= 0xff;
+    std::fs::write(&dest, &wrong).unwrap();
+
+    let trusted = DownloadItem::new(server.url(), dest.clone())
+        .sha1(hash_bytes(&body, HashAlgo::Sha1))
+        .size(Some(body.len() as u64))
+        .trust_size();
+    let summary = queue()
+        .run(
+            vec![trusted],
+            fast_opts(),
+            ProgressSink::noop(),
+            "t",
+            "l",
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(summary.skipped, 1);
+    assert_eq!(server.hits.load(Ordering::SeqCst), 0);
+    // The size fast path deliberately trusts the content-addressed path.
+    assert_eq!(std::fs::read(&dest).unwrap(), wrong);
+
+    // Without the flag the same file is hashed, rejected and re-downloaded.
+    let strict = DownloadItem::new(server.url(), dest.clone())
+        .sha1(hash_bytes(&body, HashAlgo::Sha1))
+        .size(Some(body.len() as u64));
+    let summary = queue()
+        .run(
+            vec![strict],
+            fast_opts(),
+            ProgressSink::noop(),
+            "t",
+            "l",
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(summary.downloaded, 1);
+    assert_eq!(std::fs::read(&dest).unwrap(), body);
+}
+
+#[tokio::test]
 async fn resumes_partial_download_with_range() {
     let body = payload(120_000);
     let server = spawn_server(body.clone(), 0).await;

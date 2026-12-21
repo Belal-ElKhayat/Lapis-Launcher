@@ -385,7 +385,7 @@ impl Launcher {
             ..Default::default()
         };
         let main_label = if label.is_empty() {
-            format!("Installing Minecraft {version_id}")
+            format!("Preparing Minecraft {version_id}")
         } else {
             label.to_string()
         };
@@ -415,6 +415,8 @@ impl Launcher {
                         DownloadItem::new(url, dest)
                             .sha1(obj.hash.clone())
                             .size(Some(obj.size))
+                            // Content-addressed: the file name is the hash.
+                            .trust_size()
                             .label("assets"),
                     );
                 }
@@ -425,7 +427,7 @@ impl Launcher {
                             opts,
                             progress.clone(),
                             task_id,
-                            &format!("Downloading assets for {version_id}"),
+                            &format!("Checking assets for {version_id}"),
                             cancel.clone(),
                         )
                         .await?;

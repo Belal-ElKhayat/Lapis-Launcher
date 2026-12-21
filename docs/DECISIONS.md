@@ -106,6 +106,10 @@ The library crate type is `["rlib"]` instead of the Tauri template's `["staticli
 
 The capture script appends a unique query string before the hash (`/?shot=3#/settings?section=appearance`). Navigating between hashes alone would reuse the running app and could leave a screenshot showing the previous screen; a changing query forces a full document load so every capture exercises the deep link as a cold start.
 
+## D28 — Size-only check for content-addressed assets on repeat launches
+
+Every Play re-hashed the whole asset cache (5404 files, about 460 MB), which felt like downloading each time. Asset objects live at `objects/<sha1[0..2]>/<sha1>` and were hash-verified when written, so the queue now trusts an existing file whose size matches (`DownloadItem::trust_size`) instead of re-reading it. Everything else, including libraries, is still fully hashed, and a size mismatch still triggers a verified download. Deleting the asset cache forces a full re-verification.
+
 ## D27 — Debug-only bypass for the offline gate
 
 Local testing needs offline accounts without a Microsoft sign-in. Debug builds therefore unlock the gate when `LAPIS_DEV_UNLOCK_OFFLINE=1`. The bypass lives in `accounts/offline.rs` behind `#[cfg(debug_assertions)]`; the release implementation returns `false` and never reads the environment. The UI shows a banner whenever the backend reports `devOfflineUnlock`, which can only be true in a debug build. The gate is factored so tests can force the bypass flag off (what release passes) and assert the gate stays locked.
