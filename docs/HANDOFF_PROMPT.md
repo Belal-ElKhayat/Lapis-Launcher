@@ -55,10 +55,11 @@ You are taking over **Lapis Launcher**, a cross-platform desktop launcher for Mi
 
 ## Current state
 
-- One commit exists: `9564436 feat(core): launcher-core with versions, downloads, Java, accounts, launching, instances, loaders, Modrinth and editions seam`. Everything after it (Tauri shell, UI, docs, CI, screenshots, config edits) is **uncommitted**.
-- Front end verified: `svelte-check` 0 errors, `eslint .` clean, `vitest` 17 tests passing (3 files), `npm run build` and `npm run mock:build` succeed. 16 screenshots captured with zero browser console/page errors.
-- Rust: `cargo clippy --workspace --all-targets -- -D warnings` **passed** after two fixes in `src-tauri/src/commands.rs` (`update_instance` invalidation logic, `sort_by_key` with `Reverse`). `cargo test --workspace` **currently fails** on this Windows GNU toolchain when the test harness links the Tauri library: `ld.exe: error: export ordinal too large: 136658` while producing `lapis_launcher_lib.dll` (plus a `rsrc merge failure: multiple non-default manifests` linker warning). `launcher-core` tests were not re-run after this failure. The likely fix is in `src-tauri/Cargo.toml`: change `crate-type = ["staticlib", "cdylib", "rlib"]` to `crate-type = ["rlib"]` (desktop only), then re-run clippy and tests; if mobile support is ever needed, add the other crate types back behind a target condition. Confirm the release build still links.
-- Not verified on this machine: real game download and launch, live Modrinth downloads, Forge/NeoForge installer runs, real Microsoft sign-in, OS keychain round-trip, the Tauri desktop window itself, release bundle, macOS and Linux builds. All recorded in `docs/PROGRESS.md` and `docs/KNOWN_ISSUES.md`.
+- All work is committed (`git log` has the core library commit followed by the shell/UI/docs commit and later fixes). The tree should be clean.
+- Front end verified: `svelte-check` 0 errors (65 warnings, all Svelte deprecation notices), `eslint .` clean, `vitest` 18 tests passing (3 files), `npm run build` and `npm run mock:build` succeed. 17 screenshots captured with zero browser console/page errors.
+- Rust verified on Windows GNU: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (177 tests) and `cargo build --release -p lapis-launcher` all pass. `src-tauri` uses `crate-type = ["rlib"]`; the template's `staticlib`/`cdylib` types broke the Windows GNU link step (D25 in `docs/DECISIONS.md`).
+- The release executable is produced (`target/release/lapis-launcher.exe`, ~8.8 MB). The installer bundle (`npm run tauri build`) has not been produced.
+- Not verified on this machine: real game download and launch, live Modrinth downloads, Forge/NeoForge installer runs, real Microsoft sign-in, OS keychain round-trip, the Tauri desktop window itself, installer bundles, macOS and Linux builds. All recorded in `docs/PROGRESS.md` and `docs/KNOWN_ISSUES.md`.
 
 ## Your job, in order
 

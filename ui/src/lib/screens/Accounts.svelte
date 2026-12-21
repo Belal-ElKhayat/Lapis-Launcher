@@ -356,7 +356,7 @@
                   </p>
                   {#if acc.kind === 'offline'}
                     <details class="acc-warnings">
-                      <summary>{t.accounts.offlineWarningsTitle}</summary>
+                      <summary>{t.accounts.offlineLimitsTitle}</summary>
                       <ul>
                         {#each warnings as w}<li>{w}</li>{/each}
                       </ul>

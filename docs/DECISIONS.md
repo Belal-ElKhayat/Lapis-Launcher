@@ -98,6 +98,10 @@ The window uses OS decorations (standard title bar) with a 1200×780 default siz
 
 The setting is implemented by minimising the main window once the game process has started, and restoring it when the game exits. Actually hiding the window was rejected: without a tray icon the user could not bring it back. Minimising keeps the taskbar entry available and needs no extra capability.
 
-## D25 — Screenshots load a fresh document per screen
+## D25 — `src-tauri` builds only an `rlib`
+
+The library crate type is `["rlib"]` instead of the Tauri template's `["staticlib", "cdylib", "rlib"]`. Those extra types are only needed for mobile targets, and on `x86_64-pc-windows-gnu` linking the `cdylib` fails with `ld: export ordinal too large`, which broke both `cargo test --workspace` and the release build. The desktop binary links the rlib directly. If mobile support is ever added, put the other crate types back behind a target condition.
+
+## D26 — Screenshots load a fresh document per screen
 
 The capture script appends a unique query string before the hash (`/?shot=3#/settings?section=appearance`). Navigating between hashes alone would reuse the running app and could leave a screenshot showing the previous screen; a changing query forces a full document load so every capture exercises the deep link as a cold start.

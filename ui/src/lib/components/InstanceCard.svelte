@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Clock, Play, Settings2, Star, Square, GripVertical } from 'lucide-svelte';
+  import { ChevronRight, Clock, Play, Settings2, Star, Square, GripVertical } from 'lucide-svelte';
   import type { Instance } from '../api/types';
   import { app } from '../stores/app.svelte';
   import { router } from '../stores/router.svelte';
@@ -80,7 +80,7 @@
     {#if running}
       <span class="compact-live" aria-label={t.play.running}><i></i><i></i><i></i></span>
     {:else}
-      <span class="compact-play" aria-hidden="true"><Play size={13} fill="currentColor" /></span>
+      <span class="compact-play" aria-hidden="true"><ChevronRight size={15} /></span>
     {/if}
   </button>
 {:else if view === 'list'}

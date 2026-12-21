@@ -21,7 +21,8 @@
 - `svelte-check` reports deprecation warnings for `class:` directives and `{@const}` tags (Svelte 5.63 marks them deprecated in favour of `class` expressions). There are zero errors.
 - `vite build` prints the same Svelte deprecation notices while compiling. The build succeeds.
 - ESLint rule `svelte/valid-compile` is disabled because it reports those deprecations as errors (see `docs/DECISIONS.md` D10).
-- The main JS bundle is about 750 kB (about 150 kB gzip). Code splitting has not been added.
+- The main JS bundle is about 700 kB (about 140 kB gzip). Code splitting has not been added.
+- On the Windows GNU toolchain the linker prints `.rsrc merge failure: multiple non-default manifests` while linking the Tauri binary. The binary is produced and runs; the warning comes from Tauri's resource embedding.
 
 ## Cosmetic
 

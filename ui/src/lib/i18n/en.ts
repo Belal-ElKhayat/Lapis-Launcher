@@ -500,6 +500,7 @@ export const en = {
     offlineUsername: 'Username',
     offlineUsernameHint: '3–16 characters: letters, numbers and underscores.',
     offlineWarningsTitle: 'Before you add an offline account',
+    offlineLimitsTitle: 'Offline account limits',
     offlineUnderstand: 'I understand how offline accounts work',
     offlineSkin: 'Local skin (optional, display only)',
     offlineSkinNone: 'No skin selected',

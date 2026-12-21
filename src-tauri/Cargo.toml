@@ -10,7 +10,10 @@ default-run = "lapis-launcher"
 
 [lib]
 name = "lapis_launcher_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+# Desktop-only: the bin target links this as an rlib. The staticlib/cdylib
+# types are only needed for mobile, and on x86_64-pc-windows-gnu the cdylib
+# fails to link with "export ordinal too large".
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
