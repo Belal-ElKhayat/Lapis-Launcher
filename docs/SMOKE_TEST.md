@@ -37,8 +37,9 @@ Open <http://localhost:1420>. Check each item:
 Prerequisites: Java 17 or 21 installed (or allow the launcher to download one), network access, and for sign-in a client ID in `LAPIS_MS_CLIENT_ID`.
 
 ```bash
-cd ui
-npm run tauri dev
+# from the repository root, so Tauri finds src-tauri/tauri.conf.json
+ui/node_modules/.bin/tauri dev          # bash, macOS, Linux
+.\ui\node_modules\.bin\tauri.cmd dev    # Windows PowerShell
 ```
 
 | # | Step | Expected |

@@ -36,18 +36,20 @@ Open <http://localhost:1420>. The mock backend simulates accounts, instances, do
 Requirements: Node.js 20+, Rust (stable), and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (WebView2 on Windows, `webkit2gtk-4.1` on Linux, Xcode command line tools on macOS).
 
 ```bash
-cd ui
-npm install
-npm run tauri dev
+npm --prefix ui install
+
+# Run from the repository root: Tauri looks for src-tauri/tauri.conf.json.
+ui/node_modules/.bin/tauri dev          # bash, macOS, Linux
+.\ui\node_modules\.bin\tauri.cmd dev    # Windows PowerShell
 ```
 
-`npm run tauri dev` starts Vite on port 1420 and opens the native window with the real Rust backend.
+This starts Vite on port 1420 and opens the native window with the real Rust backend.
 
-To make a release build:
+To make a release build (also from the repository root):
 
 ```bash
-cd ui
-npm run tauri build
+ui/node_modules/.bin/tauri build          # bash, macOS, Linux
+.\ui\node_modules\.bin\tauri.cmd build    # Windows PowerShell
 ```
 
 ### Microsoft sign-in
