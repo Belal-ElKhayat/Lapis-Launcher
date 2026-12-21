@@ -29,7 +29,7 @@ Open <http://localhost:1420>. Check each item:
 | A13 | Settings → each section | General, Appearance, Java, Downloads, Paths, Advanced, About all show their content; theme buttons switch Lapis / Midnight / Ember / Daylight instantly |
 | A14 | Appearance → Animations | Full, Reduced, Off; Off removes transitions; Reduced shows shorter ones; a demo row shows the difference |
 | A15 | Keyboard | Tab through the sidebar and a dialog; Escape closes dialogs, drawers and the task panel |
-| A16 | Deep links | `#/settings?section=about` opens Appearance section directly; `#/instance/inst-fabulous?tab=mods` opens the Mods tab |
+| A16 | Deep links | `#/settings?section=about` opens the About section directly; `#/instance/inst-fabulous?tab=mods` opens the Mods tab |
 | A17 | Browser console | No errors or uncaught exceptions |
 
 ## B. Desktop app (real backend)
