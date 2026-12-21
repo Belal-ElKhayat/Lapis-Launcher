@@ -69,6 +69,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] README, architecture (Mermaid), decisions, progress, known issues, smoke test, motion docs
 - [x] GitHub Actions workflow for Linux, Windows and macOS
 - [x] Full Rust check set passes on Windows GNU: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (177 tests) and `cargo build --release -p lapis-launcher`
+- [x] Windows installer bundles produced with `tauri build`: MSI (4.7 MiB) and NSIS setup EXE (3.6 MiB) under `target/release/bundle/`
 
 ## Not verified on this machine
 
@@ -82,7 +83,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 | OS keychain read/write | Not exercised end-to-end | Add a Microsoft account, restart, confirm the account is still signed in |
 | Desktop window (Tauri) | The UI was inspected in a browser in mock mode | Run `npm run tauri dev` in `ui/` |
 | macOS and Linux builds | Built and tested on Windows only | CI workflow covers all three OSes |
-| Release bundle / installers | The release executable builds (`target\release\lapis-launcher.exe`, ~8.8 MB); the installer bundle was not produced here | `npm run tauri build` |
+| Installed bundle | The MSI/NSIS installers were built but not installed on a clean machine | Run the installer on a clean Windows VM |
 
 ## Next steps
 

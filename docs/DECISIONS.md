@@ -86,9 +86,9 @@ Vite only loads `.env.mock` with `--mode mock`. `npm run mock` and `npm run mock
 
 No Java runtime was installed on the build machine, so a real download-and-launch of the game, a Forge/NeoForge installer run and live Modrinth downloads could not be verified. Tests use fixtures and local HTTP servers; the gap is recorded in [PROGRESS.md](PROGRESS.md) and [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
-## D22 — Tauri `before*Command` use `npm --prefix`
+## D22 — Tauri hooks run from the frontend directory
 
-The front end lives in `ui/`, while Tauri treats the repository root as the app directory. `beforeDevCommand` and `beforeBuildCommand` are therefore `npm --prefix ui run dev` and `npm --prefix ui run build`, and `frontendDist` is `../ui/dist`.
+Tauri executes `beforeDevCommand` and `beforeBuildCommand` with `ui/` as the working directory, so the commands are plain `npm run dev` and `npm run build`. The earlier `npm --prefix ui ...` form resolved to `ui/ui` and broke the bundle step. `frontendDist` is `../ui/dist`, relative to `src-tauri`.
 
 ## D23 — Native window decorations
 
