@@ -19,6 +19,7 @@ config.local.toml
 .env
 .env.*
 !.env.example
+!ui/.env.mock
 
 # OS / editor
 .DS_Store

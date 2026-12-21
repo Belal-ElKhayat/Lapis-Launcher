@@ -1,0 +1,90 @@
+# Progress
+
+Last updated: 2026-12-21.
+
+## Summary
+
+The launcher is feature-complete for its first slice: core library, Tauri shell, full UI, themes, motion, mock mode, screenshots, docs and CI. The UI was exercised end-to-end in mock mode (automated screenshots cover every screen with zero browser errors). The Rust core is covered by unit and integration tests that use local fixtures and local HTTP servers.
+
+What was **not** exercised on this machine: a real Minecraft download and launch (no Java installed), live Modrinth downloads, real Forge/NeoForge installer runs, and real Microsoft sign-in (no Azure client ID). See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+## Done
+
+### Core (`crates/launcher-core`)
+
+- [x] Paths, portable mode, config/cache/data layout
+- [x] SQLite database with migrations
+- [x] Settings store, runtime secrets from env / `config.local.toml`
+- [x] Custom error type with stable codes
+- [x] HTTP client with user agent and retries
+- [x] Microsoft device-code flow, Xbox Live + Minecraft auth, entitlement check
+- [x] Keyring token storage with encrypted-file fallback (XChaCha20-Poly1305)
+- [x] Offline accounts gated on a verified owner; MD5 v3 `OfflinePlayer:` UUID
+- [x] Version manifests, asset index, libraries rules
+- [x] Download queue with hash verification, concurrency and cancellation
+- [x] Safe archive extraction (zip slip, symlink checks)
+- [x] Java runtime discovery and Adoptium download
+- [x] Fabric, Quilt, NeoForge and Forge loaders and launch arguments
+- [x] Instance records, isolated folders, import/export zip, worlds, screenshots, mods, resource packs
+- [x] Launch command builder, process spawn, console lines, exit codes
+- [x] Modrinth search, project details, versions, install into an instance
+- [x] `Edition` trait with Java implementation and Horizon/Bedrock stubs
+- [x] Unit tests and integration tests (accounts flow, download queue, launch process, service versions)
+
+### Tauri shell (`src-tauri`)
+
+- [x] All commands registered, thin wrappers over `launcher-core`
+- [x] Task registry with cancellation; launch cancel kills the process
+- [x] Events: progress, console, game-exit, task, data-changed
+- [x] Close request cancels running tasks
+- [x] Minimal capabilities (core, dialogs)
+- [x] Strict CSP
+- [x] Allow-listed `open_external`; `open_data_file` confined to the data dir
+- [x] Generated icons from the original gem SVG
+- [x] Window config: 1200×780, min 900×600, native decorations
+
+### UI (`ui/`)
+
+- [x] Design tokens and four themes: Lapis, Midnight, Ember, Daylight, plus accent colours
+- [x] Screens: Home, Library, Instance (tabs Overview, Mods, Resource packs, Worlds, Screenshots, Logs & console, Settings), Create wizard, Discover with project drawer, Accounts, Settings (7 sections), Task center, Toasts, Crash dialog
+- [x] Offline account dialog with four exact warnings and confirmation switch
+- [x] Microsoft device-code dialog with copy button
+- [x] Modrinth discover with filters, search, project drawer, install to instance
+- [x] Motion system with Full / Reduced / Off and OS reduced-motion support
+- [x] Home "Jump back in" wraps in a two-column grid instead of clipping
+- [x] Quiet, consistent action hierarchy (favourite toggle, manage vs danger zone)
+- [x] Window minimises while the game runs when the setting is enabled (D24)
+- [x] Screenshot harness loads a fresh document per screen, so deep links are real (D25)
+- [x] Keyboard navigation, focus handling, ARIA roles
+- [x] i18n module (English strings)
+- [x] Typed domain API modules and camelCase conversion
+- [x] Mock backend for every command and event
+- [x] Unit tests: format helpers, router, i18n strings (including exact warnings and disclaimer)
+- [x] Production build and mock build both succeed
+
+### Tooling and docs
+
+- [x] `svelte-check`, ESLint, Prettier configs
+- [x] Screenshot script and 17 screenshots in `docs/screenshots/`, re-captured with zero browser console/page errors
+- [x] README, architecture (Mermaid), decisions, progress, known issues, smoke test, motion docs
+- [x] GitHub Actions workflow for Linux, Windows and macOS
+
+## Not verified on this machine
+
+| Area | Reason | How to verify |
+| --- | --- | --- |
+| Real game launch | No Java runtime installed here | Install Java 17 or 21 (or let the launcher download one) and launch a vanilla instance |
+| Live Mojang downloads | Not attempted here (no Java to finish a launch) | Run the launcher on a machine with network access and start a vanilla instance |
+| Forge / NeoForge installer | No Java to run the installer | Install NeoForge or Forge through Create Instance |
+| Live Modrinth API | Network calls not run in the UI tests | Open Discover on a connected machine |
+| Real Microsoft sign-in | No Azure client ID configured | Set `LAPIS_MS_CLIENT_ID` and add a Microsoft account |
+| OS keychain read/write | Not exercised end-to-end | Add a Microsoft account, restart, confirm the account is still signed in |
+| Desktop window (Tauri) | The UI was inspected in a browser in mock mode | Run `npm run tauri dev` in `ui/` |
+| macOS and Linux builds | Built and tested on Windows only | CI workflow covers all three OSes |
+| Release bundle / installers | Not produced here | `npm run tauri build` |
+
+## Next steps
+
+1. Run the manual smoke test in [SMOKE_TEST.md](SMOKE_TEST.md) on a machine with Java and network access.
+2. Add a second language file to prove the i18n structure.
+3. Implement the Horizon and Bedrock editions behind the existing trait.

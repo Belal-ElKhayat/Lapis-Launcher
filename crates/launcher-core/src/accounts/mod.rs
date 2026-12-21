@@ -106,6 +106,8 @@ pub trait AccountProvider: Send + Sync {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct DeviceCodeInfo {
+    /// Short-lived device code used for polling. Not a credential.
+    pub device_code: String,
     pub user_code: String,
     pub verification_uri: String,
     pub expires_in: u64,
@@ -175,6 +177,7 @@ impl AccountManager {
         let ms = self.microsoft()?;
         let resp = ms.request_device_code().await?;
         Ok(DeviceCodeInfo {
+            device_code: resp.device_code,
             user_code: resp.user_code,
             verification_uri: resp.verification_uri,
             expires_in: resp.expires_in,

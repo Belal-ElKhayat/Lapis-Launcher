@@ -1,0 +1,32 @@
+# Known issues
+
+## Limitations in this build
+
+1. **Not verified against live services on the build machine.** The machine used to build this had no Java runtime and no Microsoft client ID. These flows are implemented and unit-tested with fixtures, but have not been run end-to-end here: real game launch, live Mojang file downloads, live Modrinth downloads, Forge/NeoForge installers, Microsoft sign-in and OS keychain storage. Use [SMOKE_TEST.md](SMOKE_TEST.md) to check them.
+
+2. **Microsoft sign-in needs an Azure client ID.** Without `LAPIS_MS_CLIENT_ID` (or `ms_client_id` in `config.local.toml`) the sign-in button shows a setup message and offline accounts stay locked. This is by design; see `docs/DECISIONS.md` D18.
+
+3. **Settings → General: snapshots** only affect the version picker display filter; snapshot installs are not offered in the Create wizard yet.
+
+4. **English only.** The i18n module is in place, but only `en.ts` exists.
+
+5. **Horizon and Bedrock editions are stubs.** The `Edition` trait exists and the stubs compile, but they return "not implemented yet".
+
+6. **Edit fields for some instance settings save on blur or Enter.** Clicking away is needed before the value is persisted in a few places (About box, group, tags).
+
+7. **Forge and NeoForge installers require Java on the machine** to run the official installer jar. The launcher does not bundle a JRE for the installer step.
+
+## Warnings that do not affect behaviour
+
+- `svelte-check` reports deprecation warnings for `class:` directives and `{@const}` tags (Svelte 5.63 marks them deprecated in favour of `class` expressions). There are zero errors.
+- `vite build` prints the same Svelte deprecation notices while compiling. The build succeeds.
+- ESLint rule `svelte/valid-compile` is disabled because it reports those deprecations as errors (see `docs/DECISIONS.md` D10).
+- The main JS bundle is about 750 kB (about 150 kB gzip). Code splitting has not been added.
+
+## Cosmetic
+
+- Extra `src-tauri/icons/android`, `src-tauri/icons/ios` folders and Windows store logos remain from icon generation; they are unused by the desktop bundle.
+
+## Reporting
+
+Please open an issue at <https://github.com/Belal-ElKhayat/Lapis-Launcher/issues> with the OS, launcher version, steps to reproduce and any relevant log lines. Do not paste tokens or account credentials.

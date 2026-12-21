@@ -1071,6 +1071,147 @@ impl Launcher {
         .await
     }
 
+    /// Download a .mrpack file from a Modrinth modpack project and import
+    /// it as a new instance.
+    pub async fn install_modpack_project(
+        &self,
+        project_id: &str,
+        version_id: Option<String>,
+        progress: ProgressSink,
+        task_id: &str,
+        cancel: CancellationToken,
+    ) -> Result<Instance> {
+        let version = match version_id {
+            Some(vid) => self.modrinth.version(&vid).await?,
+            None => self
+                .modrinth
+                .project_versions(project_id, &[], &[])
+                .await?
+                .into_iter()
+                .next()
+                .ok_or_else(|| {
+                    LauncherError::NotFound(format!("No files found for modpack {project_id}."))
+                })?,
+        };
+        let file = version.primary_file().cloned().ok_or_else(|| {
+            LauncherError::NotFound("The modpack has no downloadable file.".into())
+        })?;
+        let safe_name = file
+            .filename
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("modpack.mrpack")
+            .to_string();
+        if !safe_name.ends_with(".mrpack") {
+            return Err(LauncherError::InvalidInput(
+                "This Modrinth project is not a .mrpack modpack.".into(),
+            ));
+        }
+        let dest = self.paths.cache_dir.join("modpacks").join(&safe_name);
+        self.queue
+            .run(
+                vec![DownloadItem::new(file.url.clone(), dest.clone())
+                    .sha1(file.hashes.sha1.clone())
+                    .sha512(file.hashes.sha512.clone())
+                    .size(if file.size > 0 { Some(file.size) } else { None })
+                    .label(safe_name.clone())],
+                DownloadOptions {
+                    concurrency: 1,
+                    ..Default::default()
+                },
+                progress.clone(),
+                task_id,
+                &format!("Downloading {}", version.name),
+                cancel.clone(),
+            )
+            .await?;
+        self.import_modpack(&dest, progress, task_id, cancel).await
+    }
+
+    /// Install a resource pack or shader pack zip from Modrinth into an
+    /// instance's `resourcepacks/` or `shaderpacks/` folder.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn install_extra_file(
+        &self,
+        instance_id: &str,
+        project_id: &str,
+        version_id: Option<String>,
+        folder: &str,
+        progress: ProgressSink,
+        task_id: &str,
+        cancel: CancellationToken,
+    ) -> Result<InstalledMod> {
+        if !matches!(folder, "resourcepacks" | "shaderpacks") {
+            return Err(LauncherError::InvalidInput(format!(
+                "unsupported target folder: {folder}"
+            )));
+        }
+        let instance = self.instances.get(instance_id)?;
+        let version = match version_id {
+            Some(vid) => self.modrinth.version(&vid).await?,
+            None => {
+                let mut versions = self
+                    .modrinth
+                    .project_versions(project_id, &[], std::slice::from_ref(&instance.mc_version))
+                    .await?;
+                if versions.is_empty() {
+                    versions = self.modrinth.project_versions(project_id, &[], &[]).await?;
+                }
+                versions.into_iter().next().ok_or_else(|| {
+                    LauncherError::NotFound(format!("No files found for project {project_id}."))
+                })?
+            }
+        };
+        let file = version.primary_file().cloned().ok_or_else(|| {
+            LauncherError::NotFound("The project has no downloadable file.".into())
+        })?;
+        let safe_name = file
+            .filename
+            .rsplit(['/', '\\'])
+            .next()
+            .unwrap_or("")
+            .to_string();
+        if safe_name.is_empty()
+            || safe_name.contains("..")
+            || !safe_name.to_ascii_lowercase().ends_with(".zip")
+        {
+            return Err(LauncherError::InvalidInput(
+                "The project file is not a .zip archive.".into(),
+            ));
+        }
+        let dir = instance.game_dir(&self.paths).join(folder);
+        std::fs::create_dir_all(&dir)?;
+        let dest = dir.join(&safe_name);
+        self.queue
+            .run(
+                vec![DownloadItem::new(file.url.clone(), dest)
+                    .sha1(file.hashes.sha1.clone())
+                    .sha512(file.hashes.sha512.clone())
+                    .size(if file.size > 0 { Some(file.size) } else { None })
+                    .label(safe_name.clone())],
+                DownloadOptions {
+                    concurrency: 1,
+                    ..Default::default()
+                },
+                progress,
+                task_id,
+                &format!("Downloading {}", version.name),
+                cancel,
+            )
+            .await?;
+        Ok(InstalledMod {
+            filename: safe_name,
+            project_id: Some(project_id.to_string()),
+            version_id: Some(version.id),
+            name: project_id.to_string(),
+            version_number: Some(version.version_number),
+            sha1: Some(file.hashes.sha1),
+            enabled: true,
+            source: "modrinth".into(),
+            installed_at: crate::time::now_rfc3339(),
+        })
+    }
+
     // ---- Modrinth browsing ----
 
     pub async fn search_modrinth(&self, query: &SearchQuery) -> Result<SearchResponse> {

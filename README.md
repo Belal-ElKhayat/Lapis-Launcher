@@ -1,0 +1,107 @@
+# Lapis Launcher
+
+A modern, cross-platform desktop launcher for **Minecraft: Java Edition**, built with Tauri 2, Rust and Svelte 5.
+
+> Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+
+![Home screen](docs/screenshots/home.png)
+
+## Features
+
+- **Vanilla and modded instances** — Fabric, Quilt, NeoForge and Forge, all in isolated game directories.
+- **Microsoft accounts** — device-code sign-in. Access tokens stay in the OS keychain (or an encrypted file when no keychain is available).
+- **Offline accounts** — available only after a verified Microsoft account that owns the game is added. Offline UUIDs use the standard `OfflinePlayer:<name>` MD5 scheme. Four warnings are shown before an offline account can be created, and the user must confirm them.
+- **Modrinth integration** — browse and install mods, resource packs, shaders and modpacks; installs go straight into the selected instance.
+- **Java management** — detects installed Java runtimes and downloads the correct runtime per Minecraft version when needed.
+- **Instance tools** — import/export instances as zip files, per-instance settings, worlds, screenshots browser, logs and live console, crash dialog.
+- **Four themes** — Lapis (default), Midnight, Ember and Daylight, with accent colour choices.
+- **Motion with respect for the user** — page transitions, staggered entrances, Play button states, animated progress and toasts. Animations can be set to Full, Reduced or Off; the OS reduced-motion setting is followed too.
+- **Mock mode** — the full UI runs in a browser with fake data and no backend (`VITE_MOCK=1`). This is the fastest way to try the app.
+- **Edition seam** — a small `Edition` trait keeps future editions (Horizon, Bedrock) behind stub adapters.
+
+## Quick test (no Java, no Minecraft, no sign-in)
+
+You only need Node.js 20+.
+
+```bash
+cd ui
+npm install
+npm run mock
+```
+
+Open <http://localhost:1420>. The mock backend simulates accounts, instances, downloads, launches and Modrinth results. A banner in the splash screen shows `Demo data · VITE_MOCK=1`.
+
+## Run the desktop app
+
+Requirements: Node.js 20+, Rust (stable), and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (WebView2 on Windows, `webkit2gtk-4.1` on Linux, Xcode command line tools on macOS).
+
+```bash
+cd ui
+npm install
+npm run tauri dev
+```
+
+`npm run tauri dev` starts Vite on port 1420 and opens the native window with the real Rust backend.
+
+To make a release build:
+
+```bash
+cd ui
+npm run tauri build
+```
+
+### Microsoft sign-in
+
+Microsoft sign-in needs an Azure app client ID with the `XboxLive.signin` and `Minecraft` scopes. Provide it in one of two ways; it is never committed:
+
+- Environment variable: `LAPIS_MS_CLIENT_ID=<id>`
+- A `config.local.toml` file in the launcher config directory: `ms_client_id = "<id>"`
+
+Without a client ID, Microsoft sign-in shows a clear error and offline accounts stay locked. The rest of the launcher, including mock mode, still works.
+
+### Optional environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `LAPIS_MS_CLIENT_ID` | Azure application client ID for Microsoft sign-in. |
+| `LAPIS_USER_AGENT` | Override the HTTP user agent (useful for Modrinth contact info). |
+| `VITE_MOCK=1` | Run the UI against the in-browser mock backend. |
+
+## Project layout
+
+```
+crates/launcher-core/   All non-UI logic (Rust library, no Tauri types)
+src-tauri/              Thin Tauri app: commands, events, window, capabilities
+ui/                     Svelte 5 + TypeScript + Vite + Tailwind front end
+docs/                   Architecture, decisions, progress, tests, motion, screenshots
+.github/workflows/ci.yml  CI on Linux, Windows and macOS
+```
+
+## Checks
+
+```bash
+# Rust (from repository root)
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+
+# Front end (from ui/)
+npm run check    # svelte-check
+npm run lint     # eslint
+npm test         # vitest
+npm run build    # production bundle
+```
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md) — layers, data flow and security boundaries (Mermaid diagrams)
+- [Decisions](docs/DECISIONS.md) — choices made during the build and why
+- [Progress](docs/PROGRESS.md) — what is finished and what is not verified yet
+- [Known issues](docs/KNOWN_ISSUES.md)
+- [Smoke test](docs/SMOKE_TEST.md) — manual test script, including mock-mode checks
+- [Motion](docs/MOTION.md) — animation system and accessibility
+- [Screenshots](docs/screenshots/) — all captured in mock mode
+
+## License
+
+MIT. See the license text in the repository metadata. Lapis Launcher is not affiliated with Mojang or Microsoft. The gem icon is original artwork drawn for this project.

@@ -259,7 +259,8 @@ pub struct ModInstallRequest {
     pub loader: LoaderKind,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModInstallResult {
     pub installed: Vec<InstalledMod>,
     pub already_present: Vec<String>,
