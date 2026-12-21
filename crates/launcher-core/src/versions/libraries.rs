@@ -75,11 +75,6 @@ fn split_key(coords: &str) -> DedupeKey {
     }
 }
 
-/// Classifier names that mark a jar as native-only.
-pub fn is_native_classifier(classifier: &str) -> bool {
-    classifier.starts_with("natives-")
-}
-
 fn legacy_os_key(os: OsName) -> &'static str {
     match os {
         OsName::Windows => "windows",
@@ -96,7 +91,9 @@ fn legacy_os_key(os: OsName) -> &'static str {
 ///   so loader overrides win).
 /// - Both legacy `natives` + `downloads.classifiers` and the modern
 ///   "natives as a normal library with a `natives-*` classifier" style are
-///   supported.
+///   supported. Legacy natives are extracted at launch; modern natives stay on
+///   the classpath because their DLLs are nested by platform/arch
+///   (`windows/x64/...`) and LWJGL extracts them itself.
 pub fn resolve_libraries(libs: &[Library], ctx: &RuleContext) -> Vec<ResolvedLibrary> {
     let mut out = Vec::new();
     let mut seen: HashSet<DedupeKey> = HashSet::new();
@@ -164,26 +161,16 @@ pub fn resolve_libraries(libs: &[Library], ctx: &RuleContext) -> Vec<ResolvedLib
                     continue;
                 };
                 let key = split_key(&lib.name);
-                if !seen.insert(key.clone()) {
+                if !seen.insert(key) {
                     continue;
                 }
-                let kind = if key
-                    .classifier
-                    .as_deref()
-                    .map(is_native_classifier)
-                    .unwrap_or(false)
-                {
-                    LibraryKind::Native
-                } else {
-                    LibraryKind::Classpath
-                };
                 out.push(ResolvedLibrary {
                     name: lib.name.clone(),
                     path: artifact.path.clone().unwrap_or(path),
                     url: artifact.url.clone(),
                     sha1: artifact.sha1.clone(),
                     size: artifact.size,
-                    kind,
+                    kind: LibraryKind::Classpath,
                     extract: lib.extract.clone(),
                 });
             }
@@ -203,19 +190,9 @@ pub fn resolve_libraries(libs: &[Library], ctx: &RuleContext) -> Vec<ResolvedLib
             continue;
         }
         let key = split_key(&lib.name);
-        if !seen.insert(key.clone()) {
+        if !seen.insert(key) {
             continue;
         }
-        let kind = if key
-            .classifier
-            .as_deref()
-            .map(is_native_classifier)
-            .unwrap_or(false)
-        {
-            LibraryKind::Native
-        } else {
-            LibraryKind::Classpath
-        };
         let url = format!("{}/{}", base.trim_end_matches('/'), path);
         out.push(ResolvedLibrary {
             name: lib.name.clone(),
@@ -223,7 +200,7 @@ pub fn resolve_libraries(libs: &[Library], ctx: &RuleContext) -> Vec<ResolvedLib
             url,
             sha1: lib.sha1.clone(),
             size: lib.size,
-            kind,
+            kind: LibraryKind::Classpath,
             extract: lib.extract.clone(),
         });
     }
@@ -291,9 +268,16 @@ mod tests {
         // natives for the *other* OS are filtered out by rules / classifier
         assert!(win.iter().all(|l| !l.name.ends_with(":natives-linux")));
         assert!(linux.iter().all(|l| !l.name.ends_with(":natives-windows")));
-        // Native-as-library entries are recognised
-        assert!(win.iter().any(|l| l.kind == LibraryKind::Native));
-        assert!(linux.iter().any(|l| l.kind == LibraryKind::Native));
+        // Modern natives stay on the classpath: their DLLs are nested by
+        // platform/arch and LWJGL extracts them itself.
+        assert!(win
+            .iter()
+            .any(|l| l.kind == LibraryKind::Classpath && l.name.ends_with(":natives-windows")));
+        assert!(linux
+            .iter()
+            .any(|l| l.kind == LibraryKind::Classpath && l.name.ends_with(":natives-linux")));
+        assert!(!win.iter().any(|l| l.kind == LibraryKind::Native));
+        assert!(!linux.iter().any(|l| l.kind == LibraryKind::Native));
         // Classpath entries have real URLs and unique paths
         let mut paths = HashSet::new();
         for l in &win {
@@ -335,6 +319,19 @@ mod tests {
         assert!(libs[0].url.starts_with("https://maven.fabricmc.net/"));
         assert!(libs[0].sha1.is_some());
         assert_eq!(libs[0].kind, LibraryKind::Classpath);
+    }
+
+    #[test]
+    fn modern_natives_stay_on_the_classpath() {
+        // Regression: extracting these into a flat folder cannot work because
+        // the DLL lives at windows/x64/org/lwjgl/lwjgl.dll inside the jar.
+        let libs: Vec<Library> = serde_json::from_str(
+            r#"[{"name":"org.lwjgl:lwjgl:3.4.3:natives-windows","downloads":{"artifact":{"path":"org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3-natives-windows.jar","url":"https://libraries.minecraft.net/org/lwjgl/lwjgl/3.4.3/lwjgl-3.4.3-natives-windows.jar","sha1":"x","size":1}}}]"#,
+        )
+        .unwrap();
+        let resolved = resolve_libraries(&libs, &ctx_windows());
+        assert_eq!(resolved.len(), 1);
+        assert_eq!(resolved[0].kind, LibraryKind::Classpath);
     }
 
     #[test]

@@ -116,6 +116,20 @@ pub fn analyze(exit_code: Option<i32>, output: &str) -> Option<CrashAnalysis> {
                     "Check that the mods are built for this instance's mod loader.".to_string(),
                 ],
             )
+    } else if has("UnsatisfiedLinkError")
+        || has("Failed to locate library")
+        || has("Could not initialize class org.lwjgl")
+    {
+        (
+                "native-library",
+                "Native library failed to load",
+                "Java found the game code but could not load a native library (for example LWJGL or OpenAL). This is usually an incomplete game file set, a Java architecture mismatch, or a missing system component.".to_string(),
+                vec![
+                    "Re-download the instance's version (the launcher verifies every file).".to_string(),
+                    "Make sure the selected Java matches your system architecture (64-bit on a 64-bit OS).".to_string(),
+                    "Update the graphics driver and the Visual C++ runtime, then try again.".to_string(),
+                ],
+            )
     } else if has("NoClassDefFoundError") || has("ClassNotFoundException") {
         (
                 "missing-class",
@@ -265,6 +279,14 @@ mod tests {
             analyze(Some(134), "A fatal error has been detected by the Java Runtime Environment:\nEXCEPTION_ACCESS_VIOLATION").unwrap().matched,
             "jvm-crash"
         );
+    }
+
+    #[test]
+    fn native_library_failure() {
+        let log = "java.lang.UnsatisfiedLinkError: Failed to locate library: lwjgl.dll\nCaused by: java.lang.NoClassDefFoundError: Could not initialize class org.lwjgl.system.Library";
+        let a = analyze(Some(-3), log).unwrap();
+        assert_eq!(a.matched, "native-library");
+        assert!(a.suggestions.iter().any(|s| s.contains("architecture")));
     }
 
     #[test]
