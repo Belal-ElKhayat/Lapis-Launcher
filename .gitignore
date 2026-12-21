@@ -1,0 +1,32 @@
+# Rust
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# Node
+node_modules/
+ui/dist/
+ui/.vite/
+ui/playwright-report/
+ui/test-results/
+
+# Tauri
+src-tauri/gen/
+src-tauri/target/
+
+# Local config and secrets
+config.local.toml
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Temp
+*.log
+/tmp/
