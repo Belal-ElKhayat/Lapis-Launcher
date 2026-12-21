@@ -63,6 +63,7 @@ class AppStore {
   activeAccountId = $state<string | null>(null);
   instances = $state<Instance[]>([]);
   offlineUnlocked = $state(false);
+  devOfflineUnlock = $state(false);
   offlineVerifiedAt = $state<string | null>(null);
   msConfigured = $state(false);
   paths = $state<PathsInfo | null>(null);
@@ -139,6 +140,7 @@ class AppStore {
       this.settings = info.settings;
       this.accounts = info.accounts;
       this.offlineUnlocked = info.offlineUnlocked;
+      this.devOfflineUnlock = info.devOfflineUnlock;
       this.offlineVerifiedAt = info.offlineVerifiedAt;
       this.msConfigured = info.msConfigured;
       this.instances = info.instances;
@@ -328,6 +330,7 @@ class AppStore {
       const overview = await accountsApi.accountsOverview();
       this.accounts = overview.accounts;
       this.offlineUnlocked = overview.offlineUnlocked;
+      this.devOfflineUnlock = overview.devOfflineUnlock;
       this.offlineVerifiedAt = overview.offlineVerifiedAt;
       this.revisions.accounts++;
       if (this.activeAccountId && !this.accounts.some((a) => a.id === this.activeAccountId)) {

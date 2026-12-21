@@ -105,3 +105,7 @@ The library crate type is `["rlib"]` instead of the Tauri template's `["staticli
 ## D26 — Screenshots load a fresh document per screen
 
 The capture script appends a unique query string before the hash (`/?shot=3#/settings?section=appearance`). Navigating between hashes alone would reuse the running app and could leave a screenshot showing the previous screen; a changing query forces a full document load so every capture exercises the deep link as a cold start.
+
+## D27 — Debug-only bypass for the offline gate
+
+Local testing needs offline accounts without a Microsoft sign-in. Debug builds therefore unlock the gate when `LAPIS_DEV_UNLOCK_OFFLINE=1`. The bypass lives in `accounts/offline.rs` behind `#[cfg(debug_assertions)]`; the release implementation returns `false` and never reads the environment. The UI shows a banner whenever the backend reports `devOfflineUnlock`, which can only be true in a debug build. The gate is factored so tests can force the bypass flag off (what release passes) and assert the gate stays locked.

@@ -1124,6 +1124,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         settings: clone(settings),
         accounts: clone(accounts),
         offlineUnlocked: true,
+        devOfflineUnlock: false,
         offlineVerifiedAt: accounts.find((a) => a.kind === 'microsoft')?.verifiedAt ?? null,
         msConfigured: true,
         instances: clone(instances),
@@ -1173,6 +1174,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       return {
         accounts: clone(accounts),
         offlineUnlocked: accounts.some((a) => a.kind === 'microsoft' && a.ownsGame && a.verifiedAt),
+        devOfflineUnlock: false,
         offlineVerifiedAt: accounts.find((a) => a.kind === 'microsoft')?.verifiedAt ?? null,
       };
     case 'ms_login_start':

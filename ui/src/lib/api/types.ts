@@ -412,6 +412,7 @@ export interface BootstrapInfo {
   settings: Settings;
   accounts: Account[];
   offlineUnlocked: boolean;
+  devOfflineUnlock: boolean;
   offlineVerifiedAt: string | null;
   msConfigured: boolean;
   instances: Instance[];

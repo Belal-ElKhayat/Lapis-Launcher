@@ -470,6 +470,7 @@ export const en = {
     offlineLocked: 'Locked',
     offlineLockedText: 'Offline accounts unlock after a Microsoft account that owns Minecraft signs in on this computer.',
     offlineUnlockedAt: 'Unlocked {when}',
+    devOfflineUnlock: 'Developer mode: offline gate bypassed (debug build only)',
     offlineAdd: 'Add offline account',
     offlineBadge: 'Offline',
     offlineBadgeTooltip: 'Offline account — see the warnings',

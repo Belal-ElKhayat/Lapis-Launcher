@@ -15,6 +15,7 @@
     Loader2,
     X,
     Plus,
+    FlaskConical,
   } from 'lucide-svelte';
   import { app } from '../stores/app.svelte';
   import { t, fmt } from '../i18n';
@@ -312,6 +313,13 @@
         <p class="muted acc-sub">{t.accounts.subtitle}</p>
       </div>
     </header>
+
+    {#if app.devOfflineUnlock}
+      <div class="dev-banner" role="status">
+        <FlaskConical size={15} />
+        <span>{t.accounts.devOfflineUnlock}</span>
+      </div>
+    {/if}
 
     <div class="acc-layout">
       <section class="acc-list" aria-label={t.accounts.title}>
@@ -626,6 +634,19 @@
 <style>
   .acc-sub {
     margin-top: 4px;
+  }
+  .dev-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding: 9px 13px;
+    border-radius: var(--radius-sm);
+    border: 1px dashed color-mix(in srgb, var(--gold) 55%, transparent);
+    background: var(--gold-soft);
+    color: var(--gold-2);
+    font-size: 12.5px;
+    font-weight: 600;
   }
   .acc-layout {
     display: grid;

@@ -66,6 +66,7 @@ Without a client ID, Microsoft sign-in shows a clear error and offline accounts 
 | `LAPIS_MS_CLIENT_ID` | Azure application client ID for Microsoft sign-in. |
 | `LAPIS_USER_AGENT` | Override the HTTP user agent (useful for Modrinth contact info). |
 | `VITE_MOCK=1` | Run the UI against the in-browser mock backend. |
+| `LAPIS_DEV_UNLOCK_OFFLINE` | Debug builds only: `1` unlocks the offline-account gate for local testing (see [Developing](#developing)). Ignored by release builds. |
 
 ## Project layout
 
@@ -91,6 +92,24 @@ npm run lint     # eslint
 npm test         # vitest
 npm run build    # production bundle
 ```
+
+## Developing
+
+### Developer-only offline gate bypass
+
+Debug builds can unlock offline accounts without a Microsoft sign-in, for local testing. Set the environment variable before starting the app:
+
+```bash
+# bash
+LAPIS_DEV_UNLOCK_OFFLINE=1 npm run tauri dev
+```
+
+```powershell
+# PowerShell
+$env:LAPIS_DEV_UNLOCK_OFFLINE = "1"; npm.cmd run tauri dev
+```
+
+While it is active, the Accounts screen shows a banner: "Developer mode: offline gate bypassed (debug build only)". Release builds compile the bypass out: the variable is never read and the offline gate stays locked. The implementation lives in `crates/launcher-core/src/accounts/offline.rs` behind `#[cfg(debug_assertions)]`.
 
 ## Documentation
 

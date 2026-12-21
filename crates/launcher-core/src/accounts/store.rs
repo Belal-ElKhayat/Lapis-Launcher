@@ -330,8 +330,19 @@ impl AccountStore {
     }
 
     /// Offline accounts unlock only after a Microsoft account that owns the
-    /// game was verified at least once on this machine.
+    /// game was verified at least once on this machine. Debug builds can
+    /// bypass this with `LAPIS_DEV_UNLOCK_OFFLINE=1` (see
+    /// [`dev_offline_unlock`](super::offline::dev_offline_unlock)).
     pub fn offline_unlocked(&self) -> Result<bool> {
+        self.offline_unlocked_with(super::offline::dev_offline_unlock())
+    }
+
+    /// The gate itself, with the developer bypass passed in as a plain flag so
+    /// tests can prove a release build stays locked.
+    fn offline_unlocked_with(&self, dev_unlock: bool) -> Result<bool> {
+        if dev_unlock {
+            return Ok(true);
+        }
         if let Some(at) = self.db.get_meta("owner_verified_at")? {
             if !at.is_empty() {
                 return Ok(true);
@@ -418,6 +429,16 @@ mod tests {
         assert!(store.list().unwrap().is_empty());
         // verification flag persists after account removal
         assert!(store.offline_unlocked().unwrap());
+    }
+
+    #[test]
+    fn offline_gate_stays_locked_when_dev_bypass_is_compiled_out() {
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        let store = AccountStore::new(db);
+        // `false` is what a release build passes, regardless of the env var.
+        assert!(!store.offline_unlocked_with(false).unwrap());
+        // The debug bypass only affects the gate flag, not account validation.
+        assert!(store.offline_unlocked_with(true).unwrap());
     }
 
     #[test]

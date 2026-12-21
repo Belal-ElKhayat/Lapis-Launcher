@@ -4,6 +4,7 @@ import type { Account, DeviceCodeInfo, DeviceLoginStatus } from './types';
 export interface AccountsOverview {
   accounts: Account[];
   offlineUnlocked: boolean;
+  devOfflineUnlock: boolean;
   offlineVerifiedAt: string | null;
 }
 

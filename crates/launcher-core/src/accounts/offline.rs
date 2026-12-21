@@ -19,6 +19,31 @@ pub const OFFLINE_WARNINGS: &[&str] = &[
     "Please support the developers by buying the game.",
 ];
 
+/// Developer-only bypass of the offline-account gate.
+///
+/// This exists only in debug builds and is active only when
+/// `LAPIS_DEV_UNLOCK_OFFLINE=1`. Release builds never read the variable.
+#[cfg(debug_assertions)]
+pub fn dev_offline_unlock() -> bool {
+    dev_offline_unlock_from(
+        true,
+        std::env::var("LAPIS_DEV_UNLOCK_OFFLINE").ok().as_deref(),
+    )
+}
+
+/// Release builds ignore the environment variable completely.
+#[cfg(not(debug_assertions))]
+pub fn dev_offline_unlock() -> bool {
+    false
+}
+
+/// Pure form of the bypass decision. Tests use it to assert the release
+/// behaviour without mutating the process environment.
+#[cfg(any(debug_assertions, test))]
+fn dev_offline_unlock_from(debug: bool, value: Option<&str>) -> bool {
+    debug && value == Some("1")
+}
+
 /// Offline usernames: 3–16 characters, letters, digits and underscore.
 pub fn validate_username(name: &str) -> Result<()> {
     let len = name.chars().count();
@@ -162,6 +187,21 @@ mod tests {
         assert_eq!(session.user_type, "legacy");
         assert_eq!(session.access_token, "0");
         assert!(session.xuid.is_none());
+    }
+
+    #[test]
+    fn dev_unlock_is_debug_only_and_reads_the_env_value() {
+        assert!(dev_offline_unlock_from(true, Some("1")));
+        // A release build must ignore the env var even when it is set.
+        assert!(!dev_offline_unlock_from(false, Some("1")));
+        assert!(!dev_offline_unlock_from(true, Some("0")));
+        assert!(!dev_offline_unlock_from(true, None));
+    }
+
+    #[cfg(not(debug_assertions))]
+    #[test]
+    fn release_build_never_unlocks_offline_accounts() {
+        assert!(!dev_offline_unlock());
     }
 
     #[test]

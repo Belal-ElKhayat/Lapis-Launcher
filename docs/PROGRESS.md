@@ -20,6 +20,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Microsoft device-code flow, Xbox Live + Minecraft auth, entitlement check
 - [x] Keyring token storage with encrypted-file fallback (XChaCha20-Poly1305)
 - [x] Offline accounts gated on a verified owner; MD5 v3 `OfflinePlayer:` UUID
+- [x] Debug-only offline gate bypass for local testing (`LAPIS_DEV_UNLOCK_OFFLINE=1`); release builds ignore it
 - [x] Version manifests, asset index, libraries rules
 - [x] Download queue with hash verification, concurrency and cancellation
 - [x] Safe archive extraction (zip slip, symlink checks)
@@ -68,7 +69,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Screenshot script and 17 screenshots in `docs/screenshots/`, re-captured with zero browser console/page errors
 - [x] README, architecture (Mermaid), decisions, progress, known issues, smoke test, motion docs
 - [x] GitHub Actions workflow for Linux, Windows and macOS
-- [x] Full Rust check set passes on Windows GNU: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (177 tests) and `cargo build --release -p lapis-launcher`
+- [x] Full Rust check set passes on Windows GNU: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (179 tests) and `cargo build --release -p lapis-launcher`
 - [x] Windows installer bundles produced with `tauri build`: MSI (4.7 MiB) and NSIS setup EXE (3.6 MiB) under `target/release/bundle/`
 
 ## Not verified on this machine

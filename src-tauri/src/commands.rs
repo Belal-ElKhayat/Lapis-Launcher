@@ -77,6 +77,7 @@ pub struct BootstrapInfo {
     pub settings: Settings,
     pub accounts: Vec<Account>,
     pub offline_unlocked: bool,
+    pub dev_offline_unlock: bool,
     pub offline_verified_at: Option<String>,
     pub ms_configured: bool,
     pub instances: Vec<Instance>,
@@ -125,6 +126,7 @@ pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<BootstrapInfo> {
         settings,
         accounts,
         offline_unlocked,
+        dev_offline_unlock: launcher_core::accounts::offline::dev_offline_unlock(),
         offline_verified_at,
         ms_configured: launcher.ms_client_configured(),
         instances,
@@ -203,6 +205,7 @@ pub async fn list_loader_versions(
 pub struct AccountsOverview {
     pub accounts: Vec<Account>,
     pub offline_unlocked: bool,
+    pub dev_offline_unlock: bool,
     pub offline_verified_at: Option<String>,
 }
 
@@ -212,6 +215,7 @@ pub async fn accounts_overview(state: State<'_, AppState>) -> CmdResult<Accounts
     Ok(AccountsOverview {
         accounts: launcher.accounts.list()?,
         offline_unlocked: launcher.accounts.offline_unlocked()?,
+        dev_offline_unlock: launcher_core::accounts::offline::dev_offline_unlock(),
         offline_verified_at: launcher.accounts.owner_verified_at()?,
     })
 }

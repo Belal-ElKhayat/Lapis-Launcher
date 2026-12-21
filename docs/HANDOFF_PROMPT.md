@@ -57,7 +57,7 @@ You are taking over **Lapis Launcher**, a cross-platform desktop launcher for Mi
 
 - All work is committed (`git log` has the core library commit followed by the shell/UI/docs commit and later fixes). The tree should be clean.
 - Front end verified: `svelte-check` 0 errors (65 warnings, all Svelte deprecation notices), `eslint .` clean, `vitest` 18 tests passing (3 files), `npm run build` and `npm run mock:build` succeed. 17 screenshots captured with zero browser console/page errors.
-- Rust verified on Windows GNU: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (177 tests) and `cargo build --release -p lapis-launcher` all pass. `src-tauri` uses `crate-type = ["rlib"]`; the template's `staticlib`/`cdylib` types broke the Windows GNU link step (D25 in `docs/DECISIONS.md`).
+- Rust verified on Windows GNU: `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (179 tests) and `cargo build --release -p lapis-launcher` all pass. `src-tauri` uses `crate-type = ["rlib"]`; the template's `staticlib`/`cdylib` types broke the Windows GNU link step (D25 in `docs/DECISIONS.md`).
 - The release executable and the Windows installer bundles are produced: `target/release/bundle/msi/Lapis Launcher_0.1.0_x64_en-US.msi` and `target/release/bundle/nsis/Lapis Launcher_0.1.0_x64-setup.exe`.
 - Not verified on this machine: real game download and launch, live Modrinth downloads, Forge/NeoForge installer runs, real Microsoft sign-in, OS keychain round-trip, the Tauri desktop window itself, installer bundles, macOS and Linux builds. All recorded in `docs/PROGRESS.md` and `docs/KNOWN_ISSUES.md`.
 
