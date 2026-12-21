@@ -172,6 +172,17 @@ pub fn analyze(exit_code: Option<i32>, output: &str) -> Option<CrashAnalysis> {
                     "Disable mods that use native libraries (for example rendering tweaks).".to_string(),
                 ],
             )
+    } else if matches!(exit_code, Some(-1073741819) | Some(-1073741515)) {
+        (
+                "native-crash",
+                "The game process crashed",
+                "Windows terminated the game with a native error (access violation or missing DLL). This is usually a graphics driver or native library problem rather than a broken mod file.".to_string(),
+                vec![
+                    "Update the graphics driver from your GPU vendor.".to_string(),
+                    "If the game offers a graphics backend setting, try OpenGL instead of Vulkan (options.txt: preferredGraphicsBackend).".to_string(),
+                    "If it happens on every launch, try a different Java runtime in instance Settings.".to_string(),
+                ],
+            )
     } else {
         (
                 "generic",
@@ -287,6 +298,13 @@ mod tests {
         let a = analyze(Some(-3), log).unwrap();
         assert_eq!(a.matched, "native-library");
         assert!(a.suggestions.iter().any(|s| s.contains("architecture")));
+    }
+
+    #[test]
+    fn access_violation_exit_code() {
+        let a = analyze(Some(-1073741819), "no useful stack in the output").unwrap();
+        assert_eq!(a.matched, "native-crash");
+        assert!(a.suggestions.iter().any(|s| s.contains("driver")));
     }
 
     #[test]
