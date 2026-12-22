@@ -32,7 +32,7 @@
 
 ## Download
 
-Windows builds are attached to the [latest release](https://github.com/Belal-ElKhayat/Lapis-Launcher/releases). The executable is unsigned, so Windows may warn: choose **More info** → **Run anyway**, and verify the published SHA-256 hash first.
+Windows builds are attached to the [releases page](https://github.com/Belal-ElKhayat/Lapis-Launcher/releases). The executable is unsigned, so Windows may warn: choose **More info** → **Run anyway**, and verify the published SHA-256 hash first.
 
 ## Features
 
