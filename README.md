@@ -9,6 +9,8 @@
 </p>
 
 <p align="center">
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-f59e0b?style=flat-square" />
+  <img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-3a69f5?style=flat-square" />
   <img alt="Platforms: Windows, macOS, Linux" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-3a69f5?style=flat-square" />
   <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3a69f5?style=flat-square" />
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-24c8db?style=flat-square&logo=tauri&logoColor=white" />
@@ -23,6 +25,14 @@
 <p align="center">
   <sub>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.</sub>
 </p>
+
+<p align="center">
+  <sub>You need to own Minecraft: Java Edition to play online. Offline accounts are for LAN, development and offline play.</sub>
+</p>
+
+## Download
+
+Windows builds are attached to the [latest release](https://github.com/Belal-ElKhayat/Lapis-Launcher/releases). The executable is unsigned, so Windows may warn: choose **More info** → **Run anyway**, and verify the published SHA-256 hash first.
 
 ## Features
 
@@ -40,7 +50,7 @@
 
 | Edition | Status |
 | --- | --- |
-| **Java Edition** | Fully supported: install, launch, mods, worlds, logs. |
+| **Java Edition** | **Alpha** — install, launch, mods, worlds and logs are implemented, but a full launch with a real Microsoft sign-in has not been verified end to end yet. |
 | **Horizon** | Detected from an existing Horizon install and launched directly as `horizon-client`, without opening the Horizon launcher. No Horizon files are bundled; the user's own prepared install is required. |
 | **Bedrock Edition** (Windows) | Launch-only shortcut: Lapis detects the installed Microsoft Store copy and starts it. The game keeps its own Xbox account, worlds and data, and needs no Lapis account. Lapis cannot install, isolate or sign in to Bedrock, and ownership or trial limits are handled by Minecraft and the Microsoft account. |
 
@@ -80,21 +90,19 @@ Open <http://localhost:1420>. The mock backend simulates accounts, instances, do
 
 Requirements: Node.js 20+, Rust (stable), and the [Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS (WebView2 on Windows, `webkit2gtk-4.1` on Linux, Xcode command line tools on macOS).
 
+Run these from the repository root. The root `package.json` forwards to the Tauri CLI installed in `ui/`, so the same command works in PowerShell, cmd, bash, macOS and Linux.
+
 ```bash
 npm --prefix ui install
-
-# Run from the repository root: Tauri looks for src-tauri/tauri.conf.json.
-ui/node_modules/.bin/tauri dev          # bash, macOS, Linux
-.\ui\node_modules\.bin\tauri.cmd dev    # Windows PowerShell
+npm run tauri dev
 ```
 
 This starts Vite on port 1420 and opens the native window with the real Rust backend.
 
-Release build (again from the repository root):
+Release build (also from the repository root):
 
 ```bash
-ui/node_modules/.bin/tauri build          # bash, macOS, Linux
-.\ui\node_modules\.bin\tauri.cmd build    # Windows PowerShell
+npm run tauri build
 ```
 
 ### Microsoft sign-in
@@ -105,6 +113,16 @@ Microsoft sign-in needs an Azure app client ID with the `XboxLive.signin` and `M
 - `config.local.toml` in the launcher config directory: `ms_client_id = "<id>"`
 
 Without a client ID, Microsoft sign-in shows a clear error and offline accounts stay locked. Everything else, including mock mode, still works.
+
+### Register an Azure app
+
+1. Open the [Azure portal](https://portal.azure.com) → **Microsoft Entra ID** → **App registrations** → **New registration**.
+2. Give it a name (for example `Lapis Launcher`) and choose the account type you need: personal Microsoft accounts, or "Accounts in any organizational directory and personal Microsoft accounts".
+3. Leave **Redirect URI** empty. Lapis uses the device-code flow, so no redirect is needed.
+4. Create the app and copy the **Application (client) ID** from its overview page.
+5. Open **Authentication** → **Advanced settings** and set **Allow public client flows** to **Yes**. Device code sign-in fails without this.
+6. Under **API permissions**, add the delegated Xbox Live (`XboxLive.signin`) and Minecraft permissions. They are not Microsoft Graph permissions; they are exposed by the Xbox Live and Minecraft services (look under **APIs my organization uses**).
+7. Give the client ID to Lapis through `LAPIS_MS_CLIENT_ID` or `config.local.toml`. Never commit it.
 
 ### Optional environment variables
 
@@ -155,7 +173,7 @@ LAPIS_DEV_UNLOCK_OFFLINE=1 npm run tauri dev
 
 ```powershell
 # PowerShell
-$env:LAPIS_DEV_UNLOCK_OFFLINE = "1"; npm.cmd run tauri dev
+$env:LAPIS_DEV_UNLOCK_OFFLINE = "1"; npm run tauri dev
 ```
 
 While active, the Accounts screen shows "Developer mode: offline gate bypassed (debug build only)". Release builds compile the bypass out: the variable is never read and the gate stays locked. The implementation is in `crates/launcher-core/src/accounts/offline.rs` behind `#[cfg(debug_assertions)]`.
@@ -171,7 +189,12 @@ While active, the Accounts screen shows "Developer mode: offline gate bypassed (
 - [Smoke test](docs/SMOKE_TEST.md) — manual test script, including mock mode
 - [Motion](docs/MOTION.md) — animation system and accessibility
 - [Screenshots](docs/screenshots/) — all captured in mock mode
+- [Third-party notices](THIRD_PARTY_NOTICES.md) — Horizon (LGPL-3.0-or-later) and dependencies
 
 ## License
 
-Lapis Launcher is released under the [MIT License](LICENSE). It is not affiliated with Mojang or Microsoft. The gem icon is original artwork drawn for this project. Horizon is a separate LGPL-3.0-or-later project; no Horizon binaries are bundled.
+Lapis Launcher is released under the [MIT License](LICENSE). The gem icon is original artwork drawn for this project.
+
+Minecraft is a trademark of Mojang Synergies AB. Lapis Launcher is not affiliated with Mojang or Microsoft.
+
+Horizon is a separate LGPL-3.0-or-later project and no Horizon files are bundled. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

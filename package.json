@@ -1,0 +1,11 @@
+{
+  "name": "lapis-launcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Repository task runner: forwards Tauri commands to the CLI installed in ui/.",
+  "scripts": {
+    "tauri": "node ui/node_modules/@tauri-apps/cli/tauri.js",
+    "dev": "npm --prefix ui run dev",
+    "build": "npm --prefix ui run build"
+  }
+}

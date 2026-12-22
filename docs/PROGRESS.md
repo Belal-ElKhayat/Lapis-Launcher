@@ -4,7 +4,7 @@ Last updated: 2026-12-22.
 
 ## Summary
 
-The launcher is feature-complete for its first slice: core library, Tauri shell, full UI, themes, motion, mock mode, screenshots, docs and CI. The UI was exercised end-to-end in mock mode (automated screenshots cover every screen with zero browser errors). The Rust core is covered by unit and integration tests that use local fixtures and local HTTP servers.
+The launcher is in **alpha**: the core library, Tauri shell, full UI, themes, motion, mock mode, screenshots, docs and CI exist, but a full Java launch with a real Microsoft sign-in has not been verified end to end. The UI was exercised end-to-end in mock mode (automated screenshots cover every screen with zero browser errors). The Rust core is covered by unit and integration tests that use local fixtures and local HTTP servers.
 
 What was **not** exercised on this machine: a real Minecraft download and launch (no Java installed), live Modrinth downloads, real Forge/NeoForge installer runs, and real Microsoft sign-in (no Azure client ID). See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
 
@@ -29,7 +29,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Instance records, isolated folders, import/export zip, worlds, screenshots, mods, resource packs
 - [x] Launch command builder, process spawn, console lines, exit codes
 - [x] Modrinth search, project details, versions, install into an instance
-- [x] `Edition` trait with structured catalog: Java, Horizon (direct `horizon-client` launch, detection of prepared installs, MSA session file, quick play, shared game home) and Bedrock stub (coming soon)
+- [x] `Edition` trait with structured catalog: Java, Horizon (direct `horizon-client` launch, detection of prepared installs, MSA session file, quick play, shared game home) and Bedrock (Windows launch-only: Store package detection by AUMID activation, never killed by Lapis)
 - [x] Unit tests and integration tests (accounts flow, download queue, launch process, service versions)
 
 ### Tauri shell (`src-tauri`)
@@ -108,6 +108,15 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Verified on the local machine: package `1.26.7101.0` detected (`detects_installed_bedrock_on_this_machine`, ignored by default); activation not exercised in-app
 - [ ] Real activation and process-exit watcher not verified end-to-end in the desktop app yet
 
+## Verification (2026-12-22)
+
+- [x] `cargo test --workspace`: **198 passed, 0 failed, 1 ignored**. The ignored test is the machine-dependent Bedrock package detection check, so it does not run in CI.
+- [x] Front end: `npm run check` 0 errors (65 warnings), `npm run lint` clean, `npm test` 18/18, `npm run build` succeeded.
+- [x] Release executable `0.1.0` inspected: the `LAPIS_DEV_UNLOCK_OFFLINE` bypass symbol is absent (compiled out of release), and no Microsoft client ID is embedded. Only the runtime env/config key names appear; `load_ms_client_id` reads the value at runtime from the environment or `config.local.toml`.
+- [x] Release executable was not rebuilt: no Rust source changed after the previous build, and its version (`0.1.0`) matches the README badge and `CHANGELOG.md`.
+- [ ] Not verified: a full Java launch with real Microsoft sign-in; Bedrock activation and its exit watcher in the desktop app; live Modrinth downloads; real Forge/NeoForge installer runs.
+- Note: the first workspace test run failed at link time because the disk was full (`No space left on device`). After removing `target/debug/incremental` and disabling incremental compilation, it passed. No test itself failed.
+
 ## Public release preparation (2026-12-22)
 
 - [x] Root MIT `LICENSE` added (README, Cargo and Tauri metadata all say MIT); README License section links to it
@@ -115,7 +124,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] CI runs on `master` and `main`, pull requests and manual dispatch
 - [x] Classic polish pass: tabular numerals, clarified wizard header/footer, consistent button borders, active sidebar ring, tighter Home side column, edition-aware hero hint
 - [x] Screenshot capture fixed for the splash overlay (waits for its fade-in) and the whole set re-captured with no browser errors
-- [x] [BEDROCK_PLAN.md](BEDROCK_PLAN.md): feasibility, licensing limits, architecture, milestones and test plan for a launch-only Windows Bedrock integration (not implemented)
+- [x] [BEDROCK_PLAN.md](BEDROCK_PLAN.md): feasibility, licensing limits, architecture and test plan; later implemented as the launch-only Windows integration described above
 
 ## Next steps
 
