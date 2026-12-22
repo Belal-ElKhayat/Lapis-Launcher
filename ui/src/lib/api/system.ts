@@ -1,6 +1,7 @@
 import { call } from './ipc';
 import type {
   BootstrapInfo,
+  EditionInfo,
   JavaInstall,
   LoaderVersionInfo,
   Settings,
@@ -9,6 +10,7 @@ import type {
 } from './types';
 
 export const bootstrap = () => call<BootstrapInfo>('bootstrap');
+export const listEditions = () => call<EditionInfo[]>('list_editions');
 export const getSettings = () => call<Settings>('get_settings');
 export const updateSettings = (settings: Settings) => call<Settings>('update_settings', { settings });
 export const detectJava = () => call<JavaInstall[]>('detect_java');

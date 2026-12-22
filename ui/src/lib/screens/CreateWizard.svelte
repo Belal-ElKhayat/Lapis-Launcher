@@ -10,6 +10,8 @@
     AlertCircle,
     Sparkles,
     Cpu,
+    RefreshCw,
+    ExternalLink,
   } from 'lucide-svelte';
   import { app } from '../stores/app.svelte';
   import { router } from '../stores/router.svelte';
@@ -24,7 +26,7 @@
   import { toasts } from '../stores/toasts.svelte';
   import Gem from '../components/Gem.svelte';
   import { listLoaderVersions, listVersions } from '../api/system';
-  import { createInstance } from '../api/instances';
+  import { createInstance, openExternal } from '../api/instances';
   import type { EditionInfo, LoaderKind, LoaderVersionInfo, VersionSummary } from '../api/types';
 
   const ICONS = ['🌿', '⚗️', '⚙️', '🧪', '⚡', '📼', '🧊', '📦', '🏕️', '🌌', '🗺️', '🔥', '💎', '🐉', '🛠️', '🎯'];
@@ -142,6 +144,7 @@
   let memoryMb = $state(4096);
   let preset = $state('balanced');
   let creating = $state(false);
+  let rechecking = $state(false);
 
   const groups = $derived(
     Array.from(new Set(app.instances.map((i) => i.group).filter((g): g is string => !!g))).sort()
@@ -324,6 +327,32 @@
   function selectVersion(id: string) {
     selectedVersion = id;
     if (loaderVer) loaderVer = null;
+  }
+
+  async function openHorizonSite() {
+    try {
+      await openExternal('https://playhorizon.dev');
+    } catch (e) {
+      toasts.error(t.editions.setupOpenFailed, errorMessage(e), errorDetails(e));
+    }
+  }
+
+  async function recheckHorizon() {
+    if (rechecking) return;
+    rechecking = true;
+    try {
+      await app.refreshEditions();
+      const info = app.editions.find((e) => e.id === 'horizon');
+      if (info?.state === 'ready') {
+        toasts.success(t.editions.setupRecheckReady, info.detail ?? undefined);
+      } else {
+        toasts.info(t.editions.setupRecheckNotYet, t.editions.setupRecheckNotYetDetail);
+      }
+    } catch (e) {
+      toasts.error(t.editions.setupRecheckFailed, errorMessage(e), errorDetails(e));
+    } finally {
+      rechecking = false;
+    }
   }
 </script>
 
@@ -752,10 +781,18 @@
             <li>{t.editions.setupStep1}</li>
             <li>{t.editions.setupStep2}</li>
             <li>{t.editions.setupStep3}</li>
+            <li>{t.editions.setupStep4}</li>
           </ol>
-          <button type="button" class="btn btn-secondary" onclick={() => selectEdition('java')}>
-            {t.editions.backToJava}
-          </button>
+          <div class="setup-actions">
+            <button type="button" class="btn btn-secondary" onclick={openHorizonSite}>
+              <ExternalLink size={16} /> {t.editions.setupOpenSite}
+            </button>
+            <button type="button" class="btn btn-primary" onclick={recheckHorizon} disabled={rechecking}>
+              <RefreshCw size={16} class={rechecking ? 'spin' : ''} />
+              {rechecking ? t.editions.setupRechecking : t.editions.setupRecheck}
+            </button>
+          </div>
+          <p class="muted setup-note">{t.editions.setupNote}</p>
         </div>
       </div>
     {/if}
@@ -1519,6 +1556,17 @@
   .setup-steps li::marker {
     color: var(--accent-2);
     font-weight: 700;
+  }
+  .setup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  .setup-note {
+    max-width: 520px;
+    font-size: 12px;
+    line-height: 1.55;
   }
   .horizon-box {
     display: flex;

@@ -42,6 +42,7 @@ pub fn run() {
             commands::set_offline_skin,
             commands::refresh_account,
             commands::remove_account,
+            commands::list_editions,
             commands::list_instances,
             commands::get_instance,
             commands::create_instance,

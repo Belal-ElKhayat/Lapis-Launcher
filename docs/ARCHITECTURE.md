@@ -69,7 +69,7 @@ flowchart LR
 - Registers commands in `lib.rs`, keeps shared state in `state.rs`.
 - Long tasks (install, launch, mod install, import/export) register in the `TaskRegistry` with a cancellation token. Cancelling a task stops its work; cancelling a launch kills the game process.
 - Emits events on the `lapis://` channels for progress, console output, game exit, task changes and data changes. The UI refreshes affected views on `data-changed`.
-- External links go through `open_external`, which only accepts HTTPS URLs on an allow-list (Microsoft, Minecraft, Modrinth, GitHub). `open_data_file` only opens paths inside the data directory.
+- External links go through `open_external`, which only accepts HTTPS URLs on an allow-list (Microsoft, Minecraft, Modrinth, GitHub, playhorizon.dev). `open_data_file` only opens paths inside the data directory.
 - On window close, running tasks are cancelled and the game process is terminated.
 
 ### `ui/`

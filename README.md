@@ -121,6 +121,7 @@ While it is active, the Accounts screen shows a banner: "Developer mode: offline
 - [Decisions](docs/DECISIONS.md) — choices made during the build and why
 - [Progress](docs/PROGRESS.md) — what is finished and what is not verified yet
 - [Horizon plan](docs/HORIZON_PLAN.md) — Horizon integration notes and limits
+- [Horizon setup guide](docs/HORIZON_SETUP.md) — step-by-step install and troubleshooting for new users
 - [Known issues](docs/KNOWN_ISSUES.md)
 - [Smoke test](docs/SMOKE_TEST.md) — manual test script, including mock-mode checks
 - [Motion](docs/MOTION.md) — animation system and accessibility

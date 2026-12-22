@@ -1,5 +1,5 @@
 import { on } from '../api/ipc';
-import { bootstrap, updateSettings as apiUpdateSettings, detectJava } from '../api/system';
+import { bootstrap, updateSettings as apiUpdateSettings, detectJava, listEditions } from '../api/system';
 import * as accountsApi from '../api/accounts';
 import * as instancesApi from '../api/instances';
 import {
@@ -356,6 +356,10 @@ class AppStore {
     } catch {
       /* ignore */
     }
+  }
+
+  async refreshEditions() {
+    this.editions = await listEditions();
   }
 
   // -------------------------------------------------------------------------

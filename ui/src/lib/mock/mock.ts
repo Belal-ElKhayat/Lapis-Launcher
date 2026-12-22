@@ -12,6 +12,7 @@ import type {
   BootstrapInfo,
   ConsoleEvent,
   DirEntryInfo,
+  EditionInfo,
   GameExit,
   Instance,
   InstalledMod,
@@ -1164,6 +1165,55 @@ function simulateLaunch(instanceId: string, accountId: string): string {
 // Command handler
 // ---------------------------------------------------------------------------
 
+function editionCatalog(): EditionInfo[] {
+  return [
+    {
+      id: 'java',
+      displayName: 'Minecraft: Java Edition',
+      experimental: false,
+      available: true,
+      implemented: true,
+      state: 'ready',
+      detail: null,
+      version: null,
+      mcVersion: null,
+      gamePath: null,
+      resourcesPath: null,
+      gameHome: null,
+    },
+    {
+      id: 'horizon',
+      displayName: 'Horizon',
+      experimental: true,
+      available: true,
+      implemented: true,
+      state: 'ready',
+      detail: 'Horizon v0.2.97 · Minecraft 26.3',
+      version: 'v0.2.97',
+      mcVersion: '26.3',
+      gamePath:
+        'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\horizon-client.exe',
+      resourcesPath:
+        'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\.local\\horizon-client\\26.3',
+      gameHome: 'C:\\Users\\Player\\AppData\\Roaming\\horizon',
+    },
+    {
+      id: 'bedrock',
+      displayName: 'Minecraft: Bedrock Edition',
+      experimental: true,
+      available: false,
+      implemented: false,
+      state: 'coming-soon',
+      detail: null,
+      version: null,
+      mcVersion: null,
+      gamePath: null,
+      resourcesPath: null,
+      gameHome: null,
+    },
+  ];
+}
+
 export async function mockInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
     // ---- bootstrap & settings ----
@@ -1187,52 +1237,7 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
           dbPath: 'C:\\Users\\Player\\AppData\\Roaming\\dev.lapislauncher.app\\lapis.db',
         },
         java: clone(javaInstalls),
-        editions: [
-          {
-            id: 'java',
-            displayName: 'Minecraft: Java Edition',
-            experimental: false,
-            available: true,
-            implemented: true,
-            state: 'ready',
-            detail: null,
-            version: null,
-            mcVersion: null,
-            gamePath: null,
-            resourcesPath: null,
-            gameHome: null,
-          },
-          {
-            id: 'horizon',
-            displayName: 'Horizon',
-            experimental: true,
-            available: true,
-            implemented: true,
-            state: 'ready',
-            detail: 'Horizon v0.2.97 · Minecraft 26.3',
-            version: 'v0.2.97',
-            mcVersion: '26.3',
-            gamePath:
-              'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\horizon-client.exe',
-            resourcesPath:
-              'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\.local\\horizon-client\\26.3',
-            gameHome: 'C:\\Users\\Player\\AppData\\Roaming\\horizon',
-          },
-          {
-            id: 'bedrock',
-            displayName: 'Minecraft: Bedrock Edition',
-            experimental: true,
-            available: false,
-            implemented: false,
-            state: 'coming-soon',
-            detail: null,
-            version: null,
-            mcVersion: null,
-            gamePath: null,
-            resourcesPath: null,
-            gameHome: null,
-          },
-        ],
+        editions: editionCatalog(),
         offlineWarnings: [
           en.accounts.warnings.online,
           en.accounts.warnings.identity,
@@ -1245,6 +1250,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       };
       return info;
     }
+    case 'list_editions':
+      return editionCatalog();
     case 'get_settings':
       return clone(settings);
     case 'update_settings': {

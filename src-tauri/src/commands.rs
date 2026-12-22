@@ -109,16 +109,8 @@ fn paths_info(launcher: &Launcher) -> PathsInfo {
     }
 }
 
-#[tauri::command]
-pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<BootstrapInfo> {
-    let launcher = state.launcher()?;
-    let settings = launcher.settings()?;
-    let accounts = launcher.accounts.list()?;
-    let offline_unlocked = launcher.accounts.offline_unlocked()?;
-    let offline_verified_at = launcher.accounts.owner_verified_at()?;
-    let instances = launcher.instances.list()?;
-    let java = launcher.detected_java();
-    let editions = launcher
+fn edition_catalog_info(launcher: &Launcher) -> Vec<EditionInfo> {
+    launcher
         .edition_catalog()
         .into_iter()
         .map(|e| EditionInfo {
@@ -135,7 +127,26 @@ pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<BootstrapInfo> {
             resources_path: e.resources_path,
             game_home: e.game_home,
         })
-        .collect();
+        .collect()
+}
+
+/// Re-scan installed editions (used by the wizard's "Recheck" action).
+#[tauri::command]
+pub async fn list_editions(state: State<'_, AppState>) -> CmdResult<Vec<EditionInfo>> {
+    let launcher = state.launcher()?;
+    Ok(edition_catalog_info(&launcher))
+}
+
+#[tauri::command]
+pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<BootstrapInfo> {
+    let launcher = state.launcher()?;
+    let settings = launcher.settings()?;
+    let accounts = launcher.accounts.list()?;
+    let offline_unlocked = launcher.accounts.offline_unlocked()?;
+    let offline_verified_at = launcher.accounts.owner_verified_at()?;
+    let instances = launcher.instances.list()?;
+    let java = launcher.detected_java();
+    let editions = edition_catalog_info(&launcher);
     let info = BootstrapInfo {
         display_name: launcher_core::brand::APP_DISPLAY_NAME.to_string(),
         version: launcher_core::brand::APP_VERSION.to_string(),
@@ -1221,30 +1232,36 @@ pub async fn open_instance_folder(
     open::that(&dir).map_err(|e| LauncherError::Other(format!("could not open folder: {e}")))
 }
 
+const EXTERNAL_ALLOWED_HOSTS: [&str; 7] = [
+    "microsoft.com",
+    "microsoftonline.com",
+    "live.com",
+    "minecraft.net",
+    "modrinth.com",
+    "github.com",
+    "playhorizon.dev",
+];
+
+fn external_link_host(url: &str) -> CmdResult<&str> {
+    let rest = url
+        .strip_prefix("https://")
+        .ok_or_else(|| LauncherError::InvalidInput("only https links can be opened".into()))?;
+    Ok(rest.split(['/', ':', '?', '#']).next().unwrap_or(""))
+}
+
+fn external_host_allowed(host: &str) -> bool {
+    let host = host.to_ascii_lowercase();
+    EXTERNAL_ALLOWED_HOSTS
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+}
+
 /// Open an external documentation / sign-in page in the system browser.
 /// Only a small allow-list of HTTPS hosts is accepted.
 #[tauri::command]
 pub async fn open_external(url: String) -> CmdResult<()> {
-    let rest = url
-        .strip_prefix("https://")
-        .ok_or_else(|| LauncherError::InvalidInput("only https links can be opened".into()))?;
-    let host = rest
-        .split(['/', ':', '?', '#'])
-        .next()
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    let allowed = [
-        "microsoft.com",
-        "microsoftonline.com",
-        "live.com",
-        "minecraft.net",
-        "modrinth.com",
-        "github.com",
-    ];
-    let ok = allowed
-        .iter()
-        .any(|d| host == *d || host.ends_with(&format!(".{d}")));
-    if !ok {
+    let host = external_link_host(&url)?;
+    if !external_host_allowed(host) {
         return Err(LauncherError::InvalidInput(format!(
             "links to {host} cannot be opened"
         )));
@@ -1264,4 +1281,36 @@ pub async fn open_data_file(state: State<'_, AppState>, path: String) -> CmdResu
         ));
     }
     open::that(&target).map_err(|e| LauncherError::Other(format!("could not open file: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn external_links_allow_horizon_and_known_hosts() {
+        for url in [
+            "https://playhorizon.dev",
+            "https://playhorizon.dev/docs",
+            "https://www.playhorizon.dev/setup?x=1",
+            "https://github.com/horizon-rust/horizon",
+            "https://www.microsoft.com/link",
+        ] {
+            let host = external_link_host(url).expect("https url");
+            assert!(external_host_allowed(host), "{url} should be allowed");
+        }
+    }
+
+    #[test]
+    fn external_links_reject_other_hosts_and_plain_http() {
+        assert!(external_link_host("http://playhorizon.dev").is_err());
+        for host in [
+            "playhorizon.dev.evil.com",
+            "notplayhorizon.dev",
+            "example.com",
+            "",
+        ] {
+            assert!(!external_host_allowed(host), "{host} should be rejected");
+        }
+    }
 }

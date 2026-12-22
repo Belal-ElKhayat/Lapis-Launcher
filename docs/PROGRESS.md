@@ -93,6 +93,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Horizon instances force Vanilla, skip Java downloads, and route saves/logs/crash reports/files to the Horizon game home
 - [x] Edition picker, settings rows, instance tabs/badges and wizard steps driven by the structured edition catalog; Java-only controls hidden for Horizon
 - [x] Mock backend supports ready Horizon, Horizon instance creation/launch/logs, and a mock Horizon instance
+- [x] Beginner setup guide: the setup-needed pane lists four concrete steps, opens playhorizon.dev through the allow-list and has a Recheck button (`list_editions`), with a written guide in [HORIZON_SETUP.md](HORIZON_SETUP.md)
 - [x] Verified on the local machine: detected prepared Horizon v0.2.97 (Minecraft 26.3) and launched `horizon-client.exe` directly through `Launcher::launch_with_session` for 6 seconds; the game rendered its first frame and stayed alive, with no Horizon launcher process started
 - [ ] Horizon fullscreen flag, per-instance Horizon isolation and Horizon mod management are not implemented (see [HORIZON_PLAN.md](HORIZON_PLAN.md))
 

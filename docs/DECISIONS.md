@@ -60,7 +60,7 @@ Commands are named `<domain>_<action>` (`list_instances`, `install_mod`, `ms_log
 
 ## D15 — External link allow-list
 
-`open_external` only opens HTTPS URLs whose host ends with `microsoft.com`, `microsoftonline.com`, `live.com`, `minecraft.net`, `modrinth.com` or `github.com`. Anything else is rejected with an error. The UI never passes user text into it.
+`open_external` only opens HTTPS URLs whose host ends with `microsoft.com`, `microsoftonline.com`, `live.com`, `minecraft.net`, `modrinth.com`, `github.com` or `playhorizon.dev`. Anything else is rejected with an error. The UI never passes user text into it.
 
 ## D16 — Capabilities are minimal
 
@@ -137,3 +137,7 @@ Creating a Horizon instance forces `LoaderKind::Vanilla`, clears any loader vers
 ## D34 — Wizard steps follow the selected edition
 
 The edition picker is always visible above the steps. Java keeps its three steps (Version, Loader, Details); a ready Horizon install needs only the Details step and shows the detected install and resources; a setup-needed or missing Horizon install and Bedrock show a dedicated pane with no stepper. Horizon details hide the Java memory/preset fields and create the instance without starting a Java install. The mock backend mirrors this behaviour, and the screenshot set now includes both the ready Horizon flow (`create-horizon.png`) and Bedrock's genuine coming-soon state (`create-bedrock.png`).
+
+## D35 � In-app Horizon setup guide with recheck
+
+The setup-needed pane spells out the full one-time path for a new user: own and open Minecraft: Java Edition, install and run the Horizon launcher from playhorizon.dev, press Play once in it to prepare resources, then press Recheck in Lapis. `playhorizon.dev` joins the `open_external` allow-list so the button opens the system browser through Rust rather than a WebView link. A new `list_editions` command re-scans the edition catalog without restarting the app; the wizard's Recheck calls it and toasts whether Horizon is ready yet. The written guide is [HORIZON_SETUP.md](HORIZON_SETUP.md), linked from the README.

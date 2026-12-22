@@ -123,6 +123,11 @@ the Horizon launcher out of the Play path.
   26.3), simulates a direct Horizon launch, and ships a mock Horizon instance.
   `create-horizon.png` captures the ready Details step; `create-bedrock.png` captures
   Bedrock's coming-soon pane.
+- [x] **Setup guide**: the wizard's setup-needed pane walks through the four steps
+  (own and open Java Edition, run the Horizon launcher, press Play once, press
+  Recheck), opens <https://playhorizon.dev> through the `open_external` allow-list,
+  and re-scans editions via `list_editions` without restarting Lapis. A written
+  guide lives in [HORIZON_SETUP.md](HORIZON_SETUP.md).
 - [x] **Tests**: unit tests for detection, numeric ordering, fallback, readiness,
   session-file shape/permissions and argument building; catalog tests; service smoke
   test against the local v0.2.97 install launched `horizon-client.exe` directly and
