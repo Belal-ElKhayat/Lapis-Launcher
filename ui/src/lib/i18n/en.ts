@@ -106,6 +106,8 @@ export const en = {
       'Lapis does not download or install Bedrock. Install Minecraft: Bedrock Edition from the Microsoft Store (or the Xbox app) on Windows, then press Recheck.',
     bedrockSetupNote:
       'Bedrock keeps its own worlds and Xbox account. Lapis only starts the installed game.',
+    bedrockOwnershipNote:
+      'Sign-in, ownership and any trial limits are handled by Minecraft and your Microsoft account. Lapis does not sign in to Bedrock and cannot unlock or change what the game allows.',
     bedrockRecheckReady: 'Minecraft: Bedrock Edition is ready',
     bedrockRecheckNotYet: 'Bedrock is not installed yet',
     bedrockRecheckNotYetDetail:

@@ -801,6 +801,13 @@ impl Launcher {
         task_id: &str,
         cancel: CancellationToken,
     ) -> Result<LaunchedGame> {
+        // Bedrock signs in with its own Xbox account inside the game, so a
+        // Lapis account is not needed to start it.
+        if self.instances.get(instance_id)?.edition == "bedrock" {
+            return self
+                .launch_bedrock(instance_id, progress, task_id, cancel)
+                .await;
+        }
         let account = self
             .accounts
             .store
@@ -1622,5 +1629,35 @@ mod tests {
         assert_eq!(sanitize_component("client-1.21.2.xml"), "client-1.21.2.xml");
         assert_eq!(sanitize_component("../evil"), ".._evil");
         assert_eq!(sanitize_component("a b/c"), "a_b_c");
+    }
+
+    #[tokio::test]
+    async fn bedrock_launch_needs_no_lapis_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = AppPaths::from_root(dir.path());
+        let db = Arc::new(Database::open_in_memory().unwrap());
+        let launcher = Launcher::new(paths, db).unwrap();
+        let mut instance = Instance::new("Bedrock test", "1.21.0");
+        instance.edition = "bedrock".into();
+        let instance = launcher.instances.create(instance).unwrap();
+        // A cancelled token stops the launch before the game is activated, but
+        // only after the Bedrock path was chosen: no account lookup happens.
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+        let console: ConsoleSink = Arc::new(|_| {});
+        let err = launcher
+            .launch_instance(
+                &instance.id,
+                "",
+                LaunchOptions::default(),
+                console,
+                ProgressSink::noop(),
+                "task-bedrock",
+                cancel,
+            )
+            .await
+            .err()
+            .expect("the cancelled launch should fail");
+        assert!(matches!(err, LauncherError::Cancelled));
     }
 }

@@ -6,6 +6,10 @@ activation manager. Lapis cannot install, download, patch or authenticate Bedroc
 limits below. The UI shows a Bedrock shortcut wizard when the Store app is installed, and a
 setup pane with a Microsoft Store link otherwise. Non-Windows builds show it as unavailable.
 
+Launching Bedrock needs no Lapis account: the game signs in with its own Xbox account. The
+wizard states that sign-in, ownership and any trial limits are handled by Minecraft and the
+Microsoft account, not by Lapis.
+
 This document records the design, the hard limits, and what remains to be verified. The
 implementation lives in `crates/launcher-core/src/editions/bedrock/`.
 

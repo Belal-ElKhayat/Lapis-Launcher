@@ -676,6 +676,7 @@
                     : t.editions.bedrockDetectedNoVersion}
                 </p>
                 <p class="muted hbox-note">{t.editions.bedrockDirect}</p>
+                <p class="muted hbox-note">{t.editions.bedrockOwnershipNote}</p>
               </div>
             {/if}
             <label class="field">
@@ -850,6 +851,7 @@
             </button>
           </div>
           <p class="muted setup-note">{t.editions.bedrockSetupNote}</p>
+          <p class="muted setup-note">{t.editions.bedrockOwnershipNote}</p>
         </div>
       </div>
     {:else}

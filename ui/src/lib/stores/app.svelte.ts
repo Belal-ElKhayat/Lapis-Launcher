@@ -395,7 +395,8 @@ class AppStore {
     const phase = this.phases[instanceId] ?? 'idle';
     if (phase !== 'idle') return;
     const account = this.activeAccount;
-    if (!account) {
+    // Bedrock signs in with its own Xbox account inside the game.
+    if (!account && inst.edition !== 'bedrock') {
       toasts.error(t.play.noAccount, t.home.noAccountText);
       router.navigate({ name: 'accounts' });
       return;
@@ -408,7 +409,7 @@ class AppStore {
       ts: Date.now(),
     });
     try {
-      const taskId = await instancesApi.launchInstance(instanceId, account.id, options);
+      const taskId = await instancesApi.launchInstance(instanceId, account?.id ?? '', options);
       this.launchTask[instanceId] = taskId;
       if (!this.tasks[taskId]) {
         this.tasks[taskId] = {

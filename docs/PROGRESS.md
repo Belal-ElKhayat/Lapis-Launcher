@@ -104,6 +104,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] `GameHandle` launch abstraction (child process vs OS-activated process) with a process watcher that emits `game-exit`
 - [x] Bedrock wizard (details when installed, setup pane with Microsoft Store link and Recheck otherwise), Bedrock instance page limited to Overview and Settings, Java-only controls hidden
 - [x] Deliberately no kill action for a running Bedrock game; Lapis never registers the Store process as killable
+- [x] No Lapis account is required to create or launch a Bedrock shortcut; the game signs in itself, and the wizard notes that ownership/trial limits belong to Minecraft and the Microsoft account
 - [x] Verified on the local machine: package `1.26.7101.0` detected (`detects_installed_bedrock_on_this_machine`, ignored by default); activation not exercised in-app
 - [ ] Real activation and process-exit watcher not verified end-to-end in the desktop app yet
 
