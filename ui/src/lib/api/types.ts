@@ -55,6 +55,7 @@ export interface Instance {
 }
 
 export interface CreateInstanceRequest {
+  edition?: string | null;
   name: string;
   mcVersion: string;
   loader: LoaderKind;
@@ -398,11 +399,21 @@ export interface PathsInfo {
   dbPath: string;
 }
 
+export type EditionState = 'ready' | 'needs-setup' | 'not-installed' | 'coming-soon';
+
 export interface EditionInfo {
   id: string;
   displayName: string;
   experimental: boolean;
   available: boolean;
+  implemented: boolean;
+  state: EditionState;
+  detail: string | null;
+  version: string | null;
+  mcVersion: string | null;
+  gamePath: string | null;
+  resourcesPath: string | null;
+  gameHome: string | null;
 }
 
 export interface BootstrapInfo {

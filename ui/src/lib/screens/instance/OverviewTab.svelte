@@ -115,6 +115,9 @@
     if (instance.javaMajor) return `Java ${instance.javaMajor}`;
     return t.instance.overview.javaAuto;
   });
+
+  const isHorizon = $derived(instance.edition === 'horizon');
+  const horizonInfo = $derived(app.editions.find((e) => e.id === 'horizon') ?? null);
 </script>
 
 <div class="overview">
@@ -262,28 +265,51 @@
         <h3>{t.instance.overview.details}</h3>
       </div>
       <dl class="detail-list">
-        <div>
-          <dt>{t.instance.overview.version}</dt>
-          <dd><span class="badge badge-accent">{instance.mcVersion}</span></dd>
-        </div>
-        <div>
-          <dt>{t.instance.overview.loader}</dt>
-          <dd>{loaderLabel(instance.loader)}</dd>
-        </div>
-        {#if instance.loaderVersion}
+        {#if isHorizon}
           <div>
-            <dt>{t.instance.overview.loaderVersion}</dt>
-            <dd class="mono-sm">{instance.loaderVersion}</dd>
+            <dt>{t.instance.overview.edition}</dt>
+            <dd><span class="badge badge-gold">{t.editions.horizon}</span></dd>
+          </div>
+          <div>
+            <dt>{t.instance.overview.version}</dt>
+            <dd><span class="badge badge-accent">Minecraft {instance.mcVersion}</span></dd>
+          </div>
+          {#if horizonInfo?.version}
+            <div>
+              <dt>{t.instance.overview.horizonVersion}</dt>
+              <dd class="mono-sm">{horizonInfo.version}</dd>
+            </div>
+          {/if}
+          {#if horizonInfo?.gameHome}
+            <div>
+              <dt>{t.instance.overview.gameDir}</dt>
+              <dd class="wrap mono-sm">{horizonInfo.gameHome}</dd>
+            </div>
+          {/if}
+        {:else}
+          <div>
+            <dt>{t.instance.overview.version}</dt>
+            <dd><span class="badge badge-accent">{instance.mcVersion}</span></dd>
+          </div>
+          <div>
+            <dt>{t.instance.overview.loader}</dt>
+            <dd>{loaderLabel(instance.loader)}</dd>
+          </div>
+          {#if instance.loaderVersion}
+            <div>
+              <dt>{t.instance.overview.loaderVersion}</dt>
+              <dd class="mono-sm">{instance.loaderVersion}</dd>
+            </div>
+          {/if}
+          <div>
+            <dt>{t.instance.overview.java}</dt>
+            <dd class="wrap">{javaLabel}</dd>
+          </div>
+          <div>
+            <dt>{t.instance.overview.memory}</dt>
+            <dd>{instance.memoryMb} MB</dd>
           </div>
         {/if}
-        <div>
-          <dt>{t.instance.overview.java}</dt>
-          <dd class="wrap">{javaLabel}</dd>
-        </div>
-        <div>
-          <dt>{t.instance.overview.memory}</dt>
-          <dd>{instance.memoryMb} MB</dd>
-        </div>
         <div>
           <dt>{t.instance.overview.playtime}</dt>
           <dd><Clock3 size={12} /> {formatPlaytime(instance.playtimeSecs)}</dd>

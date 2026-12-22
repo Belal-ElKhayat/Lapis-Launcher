@@ -118,6 +118,7 @@ fn creates_instances_with_defaults_from_settings() {
 
     let inst = launcher
         .create_instance(CreateInstanceRequest {
+            edition: None,
             name: "Fabric Test".into(),
             mc_version: "1.8.9".into(),
             loader: LoaderKind::Fabric,
@@ -159,10 +160,22 @@ fn creates_instances_with_defaults_from_settings() {
 fn edition_catalog_and_ms_config() {
     let (_dir, launcher) = launcher();
     let catalog = launcher.edition_catalog();
-    assert_eq!(catalog[0].0, "java");
-    // Experimental editions are listed but flagged experimental (hidden by default in the UI).
-    let horizon = catalog.iter().find(|e| e.0 == "horizon").unwrap();
-    assert!(horizon.2);
+    assert_eq!(catalog[0].id, "java");
+    assert!(catalog[0].implemented);
+    assert_eq!(catalog[0].state, "ready");
+    // Horizon is experimental, compiled in by default, and reports whether a
+    // prepared install was detected on this machine.
+    let horizon = catalog.iter().find(|e| e.id == "horizon").unwrap();
+    assert!(horizon.experimental);
+    assert!(horizon.implemented);
+    assert!(matches!(
+        horizon.state.as_str(),
+        "ready" | "needs-setup" | "not-installed"
+    ));
+    assert_eq!(horizon.available, horizon.state == "ready");
+    let bedrock = catalog.iter().find(|e| e.id == "bedrock").unwrap();
+    assert!(!bedrock.available);
+    assert_eq!(bedrock.state, "coming-soon");
     // Without LAPIS_MS_CLIENT_ID the client id is missing.
     if std::env::var("LAPIS_MS_CLIENT_ID").is_err() {
         assert!(!launcher.ms_client_configured());

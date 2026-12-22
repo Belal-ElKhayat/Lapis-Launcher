@@ -14,6 +14,7 @@
     Info,
     Loader2,
     RotateCcw,
+    Sparkles,
   } from 'lucide-svelte';
   import type { Instance } from '../../api/types';
   import { app } from '../../stores/app.svelte';
@@ -199,6 +200,8 @@
     }
   }
 
+  const isHorizon = $derived(instance.edition === 'horizon');
+  const horizonInfo = $derived(app.editions.find((e) => e.id === 'horizon') ?? null);
   const memGb = $derived((form.memoryMb / 1024).toFixed(1));
   const presetLabels: Record<string, string> = {
     balanced: t.instance.settings.presetBalanced,
@@ -267,6 +270,39 @@
       </div>
     </section>
 
+    {#if isHorizon}
+      <!-- Horizon -->
+      <section class="card st-card">
+        <h3 class="st-title"><Sparkles size={15} /> {t.instance.settings.horizonSection}</h3>
+        <div class="kv-row">
+          <span class="muted">{t.instance.overview.version}</span>
+          <span class="badge badge-accent">Minecraft {instance.mcVersion}</span>
+        </div>
+        <div class="kv-row">
+          <span class="muted">{t.instance.settings.horizonVersion}</span>
+          <span class="badge">{horizonInfo?.version ?? '—'}</span>
+        </div>
+        {#if horizonInfo?.gamePath}
+          <div class="path-block">
+            <span class="muted">{t.instance.settings.horizonGame}</span>
+            <code>{horizonInfo.gamePath}</code>
+          </div>
+        {/if}
+        {#if horizonInfo?.resourcesPath}
+          <div class="path-block">
+            <span class="muted">{t.instance.settings.horizonResources}</span>
+            <code>{horizonInfo.resourcesPath}</code>
+          </div>
+        {/if}
+        {#if horizonInfo?.gameHome}
+          <div class="path-block">
+            <span class="muted">{t.instance.settings.horizonHome}</span>
+            <code>{horizonInfo.gameHome}</code>
+          </div>
+        {/if}
+        <p class="muted st-note">{t.instance.settings.horizonNote}</p>
+      </section>
+    {:else}
     <!-- Version & loader -->
     <section class="card st-card">
       <h3 class="st-title"><Loader2 size={15} /> {t.instance.settings.versionSection}</h3>
@@ -421,6 +457,7 @@
         ></textarea>
       </div>
     </section>
+    {/if}
   </div>
 
   <div class="st-col">
@@ -469,12 +506,16 @@
           </label>
         </div>
       {/if}
-      <div class="toggle-row">
-        <div>
-          <p class="toggle-title">{t.instance.settings.fullscreen}</p>
+      {#if isHorizon}
+        <p class="muted st-note">{t.instance.settings.fullscreenNote}</p>
+      {:else}
+        <div class="toggle-row">
+          <div>
+            <p class="toggle-title">{t.instance.settings.fullscreen}</p>
+          </div>
+          <Switch bind:checked={form.fullscreen} label={t.instance.settings.fullscreen} />
         </div>
-        <Switch bind:checked={form.fullscreen} label={t.instance.settings.fullscreen} />
-      </div>
+      {/if}
     </section>
 
     <section class="card st-card">
@@ -697,6 +738,22 @@
   .st-note {
     font-size: 12px;
     line-height: 1.5;
+  }
+  .path-block {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .path-block code {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    color: var(--text-2);
+    padding: 6px 8px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-inset);
+    border: 1px solid var(--border);
   }
   .hint-box {
     display: flex;

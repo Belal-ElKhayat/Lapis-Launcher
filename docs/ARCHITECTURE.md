@@ -33,7 +33,7 @@ flowchart LR
         Instances["instances\nSQLite metadata · instance folders"]
         Modrinth["modrinth\nsearch, project, version, install"]
         Launch["launch\nprocess spawn, log streaming, exit"]
-        Editions["editions\nEdition trait + Horizon / Bedrock stubs"]
+        Editions["editions\nEdition trait · Java · Horizon (direct launch) · Bedrock stub"]
         Service --> Accounts & Versions & Downloads & Loaders & Java & Instances & Modrinth & Launch & Editions
     end
 
@@ -60,7 +60,7 @@ flowchart LR
 - **`instances/`** — instance records in SQLite, isolated folders, zip import/export, worlds, screenshots, mods, resource packs.
 - **`modrinth/`** — Modrinth API models and installation of projects into an instance.
 - **`launch/`** — builds the JVM command line, spawns the game, streams output and reports exit.
-- **`editions/`** — the `Edition` trait. `JavaEdition` is fully wired. `HorizonEdition` and `BedrockEdition` compile and return a clear "not implemented" error.
+- **`editions/`** — the `Edition` trait and structured edition catalog. `JavaEdition` is fully wired. `HorizonEdition` detects an installed, prepared Horizon game under `horizon-launcher/versions/<tag>` and launches `horizon-client` directly (own args, optional short-lived session file, shared game home); see [HORIZON_PLAN.md](HORIZON_PLAN.md). `BedrockEdition` is still a "not implemented" stub reported as coming soon.
 - **`paths.rs`** — data directories. If a `portable` file sits next to the executable, data lives in `./data`; otherwise the OS app-data directories are used.
 - **`brand.rs`** — the product name, version and disclaimer in one place.
 
@@ -108,7 +108,11 @@ sequenceDiagram
 
     U->>UI: Click Play
     UI->>T: launch_instance(id)
-    T->>C: install missing files, resolve Java, build args
+    alt Java edition
+        T->>C: install missing files, resolve Java, build JVM args
+    else Horizon edition
+        T->>C: detect prepared horizon-client, build native args (no downloads)
+    end
     C-->>T: progress / console events
     T-->>UI: lapis://progress, lapis://console, lapis://task
     C->>G: spawn

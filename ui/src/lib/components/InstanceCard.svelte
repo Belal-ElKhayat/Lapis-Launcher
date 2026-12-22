@@ -3,7 +3,7 @@
   import type { Instance } from '../api/types';
   import { app } from '../stores/app.svelte';
   import { router } from '../stores/router.svelte';
-  import { accentFor, bannerGradient, heroGlow, loaderLabel, timeAgo } from '../format';
+  import { accentFor, bannerGradient, heroGlow, instanceKindLabel, timeAgo } from '../format';
   import { t } from '../i18n';
 
   let {
@@ -75,7 +75,7 @@
     </span>
     <span class="compact-copy">
       <span class="compact-name">{instance.name}</span>
-      <span class="compact-meta muted">{instance.mcVersion} · {loaderLabel(instance.loader)}</span>
+      <span class="compact-meta muted">{instance.mcVersion} · {instanceKindLabel(instance)}</span>
     </span>
     {#if running}
       <span class="compact-live" aria-label={t.play.running}><i></i><i></i><i></i></span>
@@ -115,7 +115,7 @@
         {#if instance.favorite}<Star size={13} fill="var(--gold)" color="var(--gold)" />{/if}
       </div>
       <div class="list-meta muted">
-        <span class="badge">{loaderLabel(instance.loader)}</span>
+        <span class="badge">{instanceKindLabel(instance)}</span>
         <span>{instance.mcVersion}</span>
         <span class="dot">·</span>
         <span>{instance.lastPlayedAt ? timeAgo(instance.lastPlayedAt) : t.time.never}</span>
@@ -171,7 +171,7 @@
     <div class="banner" style="background: {heroGlow(accent)}, {bannerGradient(accent)}">
       <div class="banner-grid" aria-hidden="true"></div>
       <span class="watermark" aria-hidden="true">{instance.icon ?? '◆'}</span>
-      <span class="badge badge-on-banner">{loaderLabel(instance.loader)}</span>
+      <span class="badge badge-on-banner">{instanceKindLabel(instance)}</span>
       <div class="banner-top">
         {#if draggable}
           <span class="drag-handle" aria-hidden="true"><GripVertical size={14} /></span>

@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-12-21.
+Last updated: 2026-12-22.
 
 ## Summary
 
@@ -29,7 +29,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Instance records, isolated folders, import/export zip, worlds, screenshots, mods, resource packs
 - [x] Launch command builder, process spawn, console lines, exit codes
 - [x] Modrinth search, project details, versions, install into an instance
-- [x] `Edition` trait with Java implementation and Horizon/Bedrock stubs
+- [x] `Edition` trait with structured catalog: Java, Horizon (direct `horizon-client` launch, detection of prepared installs, MSA session file, quick play, shared game home) and Bedrock stub (coming soon)
 - [x] Unit tests and integration tests (accounts flow, download queue, launch process, service versions)
 
 ### Tauri shell (`src-tauri`)
@@ -66,7 +66,7 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 ### Tooling and docs
 
 - [x] `svelte-check`, ESLint, Prettier configs
-- [x] Screenshot script and 17 screenshots in `docs/screenshots/`, re-captured with zero browser console/page errors
+- [x] Screenshot script and 19 screenshots in `docs/screenshots/`, re-captured with zero browser console/page errors (including the ready Horizon flow and Bedrock coming-soon state)
 - [x] README, architecture (Mermaid), decisions, progress, known issues, smoke test, motion docs
 - [x] GitHub Actions workflow for Linux, Windows and macOS
 - [x] Full Rust check set passes on Windows GNU: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (179 tests) and `cargo build --release -p lapis-launcher`
@@ -86,8 +86,18 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 | macOS and Linux builds | Built and tested on Windows only | CI workflow covers all three OSes |
 | Installed bundle | The MSI/NSIS installers were built but not installed on a clean machine | Run the installer on a clean Windows VM |
 
+## Horizon edition (2026-12-22)
+
+- [x] Horizon detection from `<horizon-launcher>/versions/<tag>` (`.installed`, `horizon-client`, `research-lock.json`, prepared resources marker), newest prepared version wins
+- [x] Direct launch of `horizon-client` with `--resources`, `--name`, resolution, quick play, cwd/`HORIZON_HOME`; Microsoft accounts get a short-lived `--session-file`, offline accounts only `--name`
+- [x] Horizon instances force Vanilla, skip Java downloads, and route saves/logs/crash reports/files to the Horizon game home
+- [x] Edition picker, settings rows, instance tabs/badges and wizard steps driven by the structured edition catalog; Java-only controls hidden for Horizon
+- [x] Mock backend supports ready Horizon, Horizon instance creation/launch/logs, and a mock Horizon instance
+- [x] Verified on the local machine: detected prepared Horizon v0.2.97 (Minecraft 26.3) and launched `horizon-client.exe` directly through `Launcher::launch_with_session` for 6 seconds; the game rendered its first frame and stayed alive, with no Horizon launcher process started
+- [ ] Horizon fullscreen flag, per-instance Horizon isolation and Horizon mod management are not implemented (see [HORIZON_PLAN.md](HORIZON_PLAN.md))
+
 ## Next steps
 
 1. Run the manual smoke test in [SMOKE_TEST.md](SMOKE_TEST.md) on a machine with Java and network access.
 2. Add a second language file to prove the i18n structure.
-3. Implement the Horizon and Bedrock editions behind the existing trait.
+3. Implement the Bedrock edition behind the existing trait.

@@ -17,7 +17,7 @@ A modern, cross-platform desktop launcher for **Minecraft: Java Edition**, built
 - **Four themes** — Lapis (default), Midnight, Ember and Daylight, with accent colour choices.
 - **Motion with respect for the user** — page transitions, staggered entrances, Play button states, animated progress and toasts. Animations can be set to Full, Reduced or Off; the OS reduced-motion setting is followed too.
 - **Mock mode** — the full UI runs in a browser with fake data and no backend (`VITE_MOCK=1`). This is the fastest way to try the app.
-- **Edition seam** — a small `Edition` trait keeps future editions (Horizon, Bedrock) behind stub adapters.
+- **Editions** — Java Edition is fully supported. **Horizon** (Minecraft rewritten in Rust) is detected from an existing Horizon install and launched directly as `horizon-client` without opening the Horizon launcher; no Horizon files are bundled and the user's own prepared install is required. Bedrock Edition is shown as coming soon.
 
 ## Quick test (no Java, no Minecraft, no sign-in)
 
@@ -69,6 +69,8 @@ Without a client ID, Microsoft sign-in shows a clear error and offline accounts 
 | `LAPIS_USER_AGENT` | Override the HTTP user agent (useful for Modrinth contact info). |
 | `VITE_MOCK=1` | Run the UI against the in-browser mock backend. |
 | `LAPIS_DEV_UNLOCK_OFFLINE` | Debug builds only: `1` unlocks the offline-account gate for local testing (see [Developing](#developing)). Ignored by release builds. |
+| `HORIZON_LAUNCHER_HOME` | Override where Lapis looks for Horizon's `versions/<tag>` installs. Defaults to `<data dir>/horizon-launcher` (on Windows `%APPDATA%\horizon-launcher`). |
+| `HORIZON_HOME` | Override Horizon's game data folder (saves, logs, options). Defaults to `<data dir>/horizon` (on Windows `%APPDATA%\horizon`). |
 
 ## Project layout
 
@@ -118,6 +120,7 @@ While it is active, the Accounts screen shows a banner: "Developer mode: offline
 - [Architecture](docs/ARCHITECTURE.md) — layers, data flow and security boundaries (Mermaid diagrams)
 - [Decisions](docs/DECISIONS.md) — choices made during the build and why
 - [Progress](docs/PROGRESS.md) — what is finished and what is not verified yet
+- [Horizon plan](docs/HORIZON_PLAN.md) — Horizon integration notes and limits
 - [Known issues](docs/KNOWN_ISSUES.md)
 - [Smoke test](docs/SMOKE_TEST.md) — manual test script, including mock-mode checks
 - [Motion](docs/MOTION.md) — animation system and accessibility

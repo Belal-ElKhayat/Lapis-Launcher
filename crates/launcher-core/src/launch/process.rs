@@ -131,40 +131,31 @@ fn spawn_reader<R: AsyncRead + Unpin + Send + 'static>(
     })
 }
 
-/// Build a printable command line with tokens redacted.
-pub fn preview_command(
-    java: &Path,
-    jvm_args: &[String],
-    main_class: &str,
-    game_args: &[String],
-) -> String {
-    fn redact(args: &[String]) -> Vec<String> {
-        let mut out = Vec::with_capacity(args.len());
-        let mut redact_next = false;
-        for arg in args {
-            if redact_next {
-                out.push("<redacted>".to_string());
-                redact_next = false;
-                continue;
-            }
-            let lower = arg.to_ascii_lowercase();
-            if arg == "--accessToken" || arg == "--session" || arg == "--auth_access_token" {
-                out.push(arg.clone());
-                redact_next = true;
-                continue;
-            }
-            if lower.contains("token:") || lower.contains("accesstoken=") {
-                out.push("<redacted>".into());
-                continue;
-            }
-            out.push(arg.clone());
+fn redact_args(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut redact_next = false;
+    for arg in args {
+        if redact_next {
+            out.push("<redacted>".to_string());
+            redact_next = false;
+            continue;
         }
-        out
+        let lower = arg.to_ascii_lowercase();
+        if arg == "--accessToken" || arg == "--session" || arg == "--auth_access_token" {
+            out.push(arg.clone());
+            redact_next = true;
+            continue;
+        }
+        if lower.contains("token:") || lower.contains("accesstoken=") {
+            out.push("<redacted>".into());
+            continue;
+        }
+        out.push(arg.clone());
     }
-    let mut parts = vec![java.display().to_string()];
-    parts.extend(redact(jvm_args));
-    parts.push(main_class.to_string());
-    parts.extend(redact(game_args));
+    out
+}
+
+fn quote_parts(parts: Vec<String>) -> String {
     parts
         .iter()
         .map(|p| {
@@ -176,6 +167,68 @@ pub fn preview_command(
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// Build a printable command line with tokens redacted.
+pub fn preview_command(
+    java: &Path,
+    jvm_args: &[String],
+    main_class: &str,
+    game_args: &[String],
+) -> String {
+    let mut parts = vec![java.display().to_string()];
+    parts.extend(redact_args(jvm_args));
+    parts.push(main_class.to_string());
+    parts.extend(redact_args(game_args));
+    quote_parts(parts)
+}
+
+/// Build a printable direct-executable command line with tokens redacted.
+pub fn preview_program(program: &Path, args: &[String]) -> String {
+    let mut parts = vec![program.display().to_string()];
+    parts.extend(redact_args(args));
+    quote_parts(parts)
+}
+
+fn spawn_child(
+    mut cmd: Command,
+    preview: String,
+    console: ConsoleSink,
+) -> std::io::Result<GameProcess> {
+    cmd.stdin(Stdio::null());
+    cmd.stdout(Stdio::piped());
+    cmd.stderr(Stdio::piped());
+    cmd.kill_on_drop(false);
+
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let mut child = cmd.spawn()?;
+    let pid = child.id();
+    let output = Arc::new(Mutex::new(String::new()));
+    let mut readers = Vec::new();
+    if let Some(stdout) = child.stdout.take() {
+        readers.push(spawn_reader(
+            stdout,
+            "stdout",
+            console.clone(),
+            output.clone(),
+        ));
+    }
+    if let Some(stderr) = child.stderr.take() {
+        readers.push(spawn_reader(stderr, "stderr", console, output.clone()));
+    }
+    Ok(GameProcess {
+        pid,
+        command_preview: preview,
+        started: Instant::now(),
+        output,
+        child,
+        readers,
+    })
 }
 
 /// Spawn the game.
@@ -205,45 +258,38 @@ pub fn spawn_game(
     for (k, v) in env {
         cmd.env(k, v);
     }
-    cmd.stdin(Stdio::null());
-    cmd.stdout(Stdio::piped());
-    cmd.stderr(Stdio::piped());
-    cmd.kill_on_drop(false);
-
-    #[cfg(windows)]
-    {
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
-
-    let mut child = cmd.spawn().map_err(|e| {
+    let preview = preview_command(java, jvm_args, main_class, game_args);
+    spawn_child(cmd, preview, console).map_err(|e| {
         LauncherError::Java(format!(
             "Could not start Java ({}): {e}. Check the Java path in settings.",
             java.display()
         ))
-    })?;
-    let pid = child.id();
-    let output = Arc::new(Mutex::new(String::new()));
-    let mut readers = Vec::new();
-    if let Some(stdout) = child.stdout.take() {
-        readers.push(spawn_reader(
-            stdout,
-            "stdout",
-            console.clone(),
-            output.clone(),
-        ));
-    }
-    if let Some(stderr) = child.stderr.take() {
-        readers.push(spawn_reader(stderr, "stderr", console, output.clone()));
-    }
-    Ok(GameProcess {
-        pid,
-        command_preview: preview_command(java, jvm_args, main_class, game_args),
-        started: Instant::now(),
-        output,
-        child,
-        readers,
     })
+}
+
+/// Spawn a directly executable game (used by Horizon).
+pub fn spawn_program(
+    program: &Path,
+    args: &[String],
+    cwd: &Path,
+    env: &[(String, String)],
+    console: ConsoleSink,
+) -> Result<GameProcess> {
+    if !program.is_file() {
+        return Err(LauncherError::NotFound(format!(
+            "game executable not found: {}",
+            program.display()
+        )));
+    }
+    let mut cmd = Command::new(program);
+    cmd.args(args);
+    cmd.current_dir(cwd);
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    let preview = preview_program(program, args);
+    spawn_child(cmd, preview, console)
+        .map_err(|e| LauncherError::Other(format!("Could not start {}: {e}", program.display())))
 }
 
 /// Monotonic-ish counter helper for tests: returns a unique id.

@@ -20,7 +20,7 @@
     bannerGradient,
     formatPlaytime,
     heroGlow,
-    loaderLabel,
+    instanceKindLabel,
     timeAgo,
   } from '../format';
   import PlayButton from '../components/PlayButton.svelte';
@@ -75,7 +75,7 @@
           </span>
           <h2 class="hero-name">{hero.name}</h2>
           <div class="hero-meta">
-            <span class="hero-chip">{loaderLabel(hero.loader)}</span>
+            <span class="hero-chip">{instanceKindLabel(hero)}</span>
             <span class="hero-chip">Minecraft {hero.mcVersion}</span>
             {#if hero.group}<span class="hero-chip">{hero.group}</span>{/if}
             <span class="hero-text">
@@ -89,6 +89,8 @@
             <div class="hero-status">
               {#if heroPhase === 'running'}
                 <span class="status-dot live"></span>{t.home.hero.running}
+              {:else if hero.edition === 'horizon'}
+                <span class="status-dot"></span>{t.home.hero.ready} · {t.editions.horizon}
               {:else}
                 <span class="status-dot"></span>{t.home.hero.ready} · {fmt(t.home.hero.stopsAt, { n: hero.memoryMb })}
               {/if}

@@ -113,3 +113,27 @@ Every Play re-hashed the whole asset cache (5404 files, about 460 MB), which fel
 ## D27 — Debug-only bypass for the offline gate
 
 Local testing needs offline accounts without a Microsoft sign-in. Debug builds therefore unlock the gate when `LAPIS_DEV_UNLOCK_OFFLINE=1`. The bypass lives in `accounts/offline.rs` behind `#[cfg(debug_assertions)]`; the release implementation returns `false` and never reads the environment. The UI shows a banner whenever the backend reports `devOfflineUnlock`, which can only be true in a debug build. The gate is factored so tests can force the bypass flag off (what release passes) and assert the gate stays locked.
+
+## D29 — Horizon launches the game executable directly
+
+Horizon is integrated at `horizon-client(.exe)`, the Rust Minecraft game, not `horizon-launcher.exe` and not headless launcher control. Lapis detects an existing install and spawns the game executable itself, so the Horizon launcher window never appears at play time. The integration lives behind the `horizon` cargo feature, enabled by default in `launcher-core` and `src-tauri`. Horizon is LGPL-3.0-or-later and ships no Minecraft files; Lapis never downloads or commits Horizon binaries, and the user must own Java Edition and have run Horizon's one-time preparation.
+
+## D30 — Horizon detection and readiness
+
+Lapis scans `<launcher home>/versions/<tag>/`, where the launcher home is `HORIZON_LAUNCHER_HOME` or `<data dir>/horizon-launcher`. A version counts as installed only with the `.installed` marker and `horizon-client[.exe]`. Versions sort newest first by numeric `version_parts` (leading `v` and `-`/`+` suffixes ignored). The Minecraft version comes from `research-lock.json` → `minecraft.version`, falling back to `26.3`. Prepared resources live in `<version>/.local/horizon-client/<mc version>/` and require `horizon-resources.json`; Lapis picks the newest *prepared* install. The game data home is `HORIZON_HOME` or `<data dir>/horizon`.
+
+## D31 — Horizon arguments, accounts and session files
+
+The game receives `--resources <prepared dir>` and `--name <username>`; resolution adds `--width`/`--height` when set and not ignored. Quick play maps Singleplayer to `--quickPlaySingleplayer <world>` and Multiplayer to `--quickPlayMultiplayer <host[:port]>`; Realms is rejected with a clear error. Microsoft accounts (`user_type == "msa"` with a non-empty token) also get `--session-file <json>` in the shape Horizon expects (`name`, `uuid`, `access_token`, `user_type`, `xuid`). The file is written with private permissions under `cache_dir/horizon-sessions`, read once and deleted by the game, and removed by Lapis on spawn failure or after 120 seconds. Offline accounts pass only `--name`. The child runs with cwd and `HORIZON_HOME` set to the Horizon game home. `--fullscreen` is not passed yet; fullscreen stays in Horizon's own options.
+
+## D32 — Structured edition catalog
+
+`EditionStatus` reports `implemented`, `available`, `state` (`ready`, `needs-setup`, `not-installed`, `coming-soon`), a human `detail`, plus detected `version`, `mcVersion`, `gamePath`, `resourcesPath` and `gameHome`. The UI reads this catalog instead of guessing: Java is always ready, Horizon is ready when a prepared install is found (otherwise setup needed / not installed), and Bedrock is implemented=false, state=coming-soon. The create wizard only offers editions that are implemented; unavailable ones show a setup or coming-soon pane.
+
+## D33 — Horizon instance behaviour
+
+Creating a Horizon instance forces `LoaderKind::Vanilla`, clears any loader version and uses the detected Minecraft version; it skips Java-only validation. `install_instance` short-circuits for Horizon and returns `InstallReport::Horizon` without downloading anything. Since Horizon keeps one shared game home, saves, logs, crash reports, file listing and "open folder" resolve through `effective_game_dir` (`detect().game_home`, else `game_home()`, else the instance folder). The UI hides Java-only tabs and settings (Mods, Modrinth, memory/JVM, loader) for Horizon and shows Horizon install metadata instead.
+
+## D34 — Wizard steps follow the selected edition
+
+The edition picker is always visible above the steps. Java keeps its three steps (Version, Loader, Details); a ready Horizon install needs only the Details step and shows the detected install and resources; a setup-needed or missing Horizon install and Bedrock show a dedicated pane with no stepper. Horizon details hide the Java memory/preset fields and create the instance without starting a Java install. The mock backend mirrors this behaviour, and the screenshot set now includes both the ready Horizon flow (`create-horizon.png`) and Bedrock's genuine coming-soon state (`create-bedrock.png`).

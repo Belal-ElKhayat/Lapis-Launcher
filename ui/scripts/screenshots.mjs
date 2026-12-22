@@ -154,10 +154,14 @@ await shot('instance-settings');
 
 await open('/create', 1400);
 await shot('create');
-// Upcoming edition: the picker must show a clear coming-soon state.
+// Horizon is detected and ready: the wizard goes straight to its details step.
 await page.locator('.edition-card', { hasText: 'Horizon' }).click();
 await page.waitForTimeout(500);
 await shot('create-horizon');
+// Bedrock is still genuinely unavailable and must show the coming-soon state.
+await page.locator('.edition-card', { hasText: 'Bedrock' }).click();
+await page.waitForTimeout(500);
+await shot('create-bedrock');
 
 await open('/discover', 1600);
 await shot('discover');

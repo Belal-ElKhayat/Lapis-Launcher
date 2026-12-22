@@ -25,7 +25,7 @@
     errorMessage,
     formatBytes,
     heroGlow,
-    loaderLabel,
+    instanceKindLabel,
   } from '../format';
   import { toasts } from '../stores/toasts.svelte';
   import PlayButton from '../components/PlayButton.svelte';
@@ -52,6 +52,7 @@
   let { id, tab = 'overview' }: { id: string; tab?: string } = $props();
 
   const instance = $derived(app.instances.find((i) => i.id === id));
+  const isHorizon = $derived(instance?.edition === 'horizon');
   const accent = $derived(instance ? accentFor(instance) : '#3d6bff');
   const validTabs = ['overview', 'mods', 'resourcepacks', 'worlds', 'screenshots', 'logs', 'settings'];
   let activeTab = $state('overview');
@@ -86,7 +87,7 @@
   });
 
   const tabs = $derived<TabItem[]>(
-    instance && instance.loader !== 'vanilla'
+    instance && instance.loader !== 'vanilla' && !isHorizon
       ? [
           { id: 'overview', label: t.instance.tabs.overview, icon: LayoutDashboard },
           { id: 'mods', label: t.instance.tabs.mods, icon: Package, count: modsCount },
@@ -267,9 +268,10 @@
           <div class="inst-titles">
             <h1>{instance.name}</h1>
             <div class="inst-badges">
-              <span class="glass-badge">{loaderLabel(instance.loader)}</span>
+              <span class="glass-badge">{instanceKindLabel(instance)}</span>
               <span class="glass-badge">Minecraft {instance.mcVersion}</span>
-              {#if instance.loaderVersion}<span class="glass-badge">{instance.loaderVersion}</span>{/if}
+              {#if isHorizon}<span class="glass-badge">{t.editions.experimental}</span>{/if}
+              {#if !isHorizon && instance.loaderVersion}<span class="glass-badge">{instance.loaderVersion}</span>{/if}
               {#if instance.group}<span class="glass-badge">{instance.group}</span>{/if}
             </div>
           </div>

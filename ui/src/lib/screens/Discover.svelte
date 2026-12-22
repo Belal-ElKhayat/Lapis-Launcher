@@ -20,6 +20,7 @@
     errorDetails,
     errorMessage,
     formatCount,
+    instanceKindLabel,
     itemIconGradient,
     loaderLabel,
   } from '../format';
@@ -624,7 +625,7 @@
                 <span class="picker-copy">
                   <span class="picker-name">{inst.name}</span>
                   <span class="muted picker-meta">
-                    {loaderLabel(inst.loader)} · {inst.mcVersion}
+                    {instanceKindLabel(inst)} · {inst.mcVersion}
                     {#if !compat} · {t.discover.instancePickerIncompatible}{/if}
                   </span>
                 </span>

@@ -84,6 +84,21 @@ export function loaderLabel(kind: LoaderKind | string): string {
   return t.loader[key] ?? kind;
 }
 
+/** Friendly name for a non-Java edition id; empty for Java. */
+export function editionLabel(edition: string | null | undefined): string {
+  if (!edition || edition === 'java') return '';
+  if (edition === 'horizon') return t.editions.horizon;
+  if (edition === 'bedrock') return t.editions.bedrock;
+  return edition;
+}
+
+/** Badge text for an instance: the edition for Horizon/Bedrock, else the loader. */
+export function instanceKindLabel(instance: { edition?: string | null; loader: LoaderKind | string }): string {
+  return instance.edition && instance.edition !== 'java'
+    ? editionLabel(instance.edition)
+    : loaderLabel(instance.loader);
+}
+
 export function hashString(input: string): number {
   let h = 2166136261;
   for (let i = 0; i < input.length; i++) {

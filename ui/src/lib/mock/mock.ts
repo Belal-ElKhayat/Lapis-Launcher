@@ -302,6 +302,23 @@ const instances: Instance[] = [
     createdAt: iso(2),
     sortOrder: 6,
   }),
+  mkInstance({
+    id: 'inst-horizon',
+    name: 'Horizon 26.3',
+    icon: '⚡',
+    accent: '#f4c35a',
+    edition: 'horizon',
+    mcVersion: '26.3',
+    loader: 'vanilla',
+    group: 'Rust',
+    tags: ['experimental', 'rust'],
+    createdAt: iso(1),
+    lastPlayedAt: iso(2, 5),
+    playtimeSecs: 2 * 3600 + 140,
+    sortOrder: 7,
+    notes:
+      'Minecraft Java Edition rewritten in Rust. Lapis starts horizon-client directly without opening the Horizon launcher.',
+  }),
 ];
 
 const mods: Record<string, InstalledMod[]> = {
@@ -419,6 +436,22 @@ const LOG_SAMPLE = [
   '[12:07:43] [Render thread/INFO]: Saving chunks for level "Fabulous World"',
   '[12:07:44] [Render thread/INFO]: ThreadedAnvilChunkStorage: All dimensions are saved',
   '[12:07:45] [Render thread/INFO]: Stopping!',
+];
+
+const HORIZON_LOG = [
+  '[12:04:11] [INFO] horizon-client v0.2.97 (Minecraft 26.3)',
+  '[12:04:11] [INFO] Starting horizon-client directly from Lapis',
+  '[12:04:11] [INFO] Resources: C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\.local\\horizon-client\\26.3',
+  '[12:04:11] [INFO] Game dir: C:\\Users\\Player\\AppData\\Roaming\\horizon',
+  '[12:04:12] [INFO] Authenticated player: LapisPlayer',
+  '[12:04:12] [INFO] Using OpenGL 3.3 backend',
+  '[12:04:13] [INFO] Loading terrain atlas (512 tiles)',
+  '[12:04:14] [INFO] Loaded 1451 recipes',
+  '[12:04:15] [INFO] Preparing spawn area: 96%',
+  '[12:04:16] [INFO] Joined world "New World"',
+  '[12:05:02] [INFO] Steve joined the game',
+  '[12:05:04] [INFO] [CHAT] <Steve> this runs in Rust!',
+  '[12:07:45] [INFO] Stopping!',
 ];
 
 function savedLogs(instanceId: string): LogEntry[] {
@@ -1009,24 +1042,40 @@ function simulateLaunch(instanceId: string, accountId: string): string {
   emitTask(info);
   const launchTimers: number[] = [];
   runningLaunch.set(instanceId, { instanceId, accountId, timers: launchTimers });
+  const isHorizon = inst.edition === 'horizon';
 
-  emitConsole(instanceId, 'system', `Preparing to launch ${inst.name} (Minecraft ${inst.mcVersion})…`);
+  emitConsole(
+    instanceId,
+    'system',
+    isHorizon
+      ? `Starting horizon-client directly (Horizon · Minecraft ${inst.mcVersion})…`
+      : `Preparing to launch ${inst.name} (Minecraft ${inst.mcVersion})…`
+  );
 
-  // Download check phase
+  // Download check phase (Horizon needs no downloads)
   const downStart = performance.now();
-  const downDuration = 3000;
+  const downDuration = isHorizon ? 450 : 3000;
   const downTick = () => {
     if (!runningLaunch.has(instanceId)) return;
     const t = Math.min(1, (performance.now() - downStart) / downDuration);
     emitProgress({
       taskId,
-      label: t < 0.25 ? 'Checking libraries and assets' : 'Downloading missing files',
+      label: isHorizon
+        ? 'Checking Horizon install'
+        : t < 0.25
+          ? 'Checking libraries and assets'
+          : 'Downloading missing files',
       stage: 'download',
       bytesDone: Math.round(12_400_000 * t),
       bytesTotal: 12_400_000,
       filesDone: Math.round(38 * t),
       filesTotal: 38,
-      currentFile: t < 0.98 ? 'assets/objects/1f/1f4a3c9e8b7d2a6c5e0f9b1d3a7c8e2f4b6d8a0c' : null,
+      currentFile:
+        !isHorizon && t < 0.98
+          ? 'assets/objects/1f/1f4a3c9e8b7d2a6c5e0f9b1d3a7c8e2f4b6d8a0c'
+          : isHorizon
+            ? 'horizon-client.exe'
+            : null,
       bytesPerSec: 8_200_000 * (0.9 + Math.random() * 0.2),
       etaSecs: (1 - t) * 1.5,
       fraction: t * 0.45,
@@ -1041,7 +1090,7 @@ function simulateLaunch(instanceId: string, accountId: string): string {
     if (!runningLaunch.has(instanceId)) return;
     emitProgress({
       taskId,
-      label: 'Starting Java',
+      label: isHorizon ? 'Starting Horizon' : 'Starting Java',
       stage: 'launch',
       bytesDone: 12_400_000,
       bytesTotal: 12_400_000,
@@ -1078,7 +1127,9 @@ function simulateLaunch(instanceId: string, accountId: string): string {
         emitTask(info);
 
         const you = account?.username ?? 'Player';
-        const lines = LOG_SAMPLE.map((l) => l.replace('LapisPlayer', you));
+        const lines = (isHorizon ? HORIZON_LOG : LOG_SAMPLE).map((l) =>
+          l.replace('LapisPlayer', you)
+        );
         // Game log starts up over ~2.5 s
         lines.slice(0, 12).forEach((line, i) => {
           launchTimers.push(later(() => runningLaunch.has(instanceId) && emitConsole(instanceId, 'stdout', line), i * 110));
@@ -1137,9 +1188,50 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         },
         java: clone(javaInstalls),
         editions: [
-          { id: 'java', displayName: 'Minecraft: Java Edition', experimental: false, available: true },
-          { id: 'horizon', displayName: 'Horizon (unofficial Rust reimplementation)', experimental: true, available: false },
-          { id: 'bedrock', displayName: 'Minecraft: Bedrock Edition', experimental: true, available: false },
+          {
+            id: 'java',
+            displayName: 'Minecraft: Java Edition',
+            experimental: false,
+            available: true,
+            implemented: true,
+            state: 'ready',
+            detail: null,
+            version: null,
+            mcVersion: null,
+            gamePath: null,
+            resourcesPath: null,
+            gameHome: null,
+          },
+          {
+            id: 'horizon',
+            displayName: 'Horizon',
+            experimental: true,
+            available: true,
+            implemented: true,
+            state: 'ready',
+            detail: 'Horizon v0.2.97 · Minecraft 26.3',
+            version: 'v0.2.97',
+            mcVersion: '26.3',
+            gamePath:
+              'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\horizon-client.exe',
+            resourcesPath:
+              'C:\\Users\\Player\\AppData\\Roaming\\horizon-launcher\\versions\\v0.2.97\\.local\\horizon-client\\26.3',
+            gameHome: 'C:\\Users\\Player\\AppData\\Roaming\\horizon',
+          },
+          {
+            id: 'bedrock',
+            displayName: 'Minecraft: Bedrock Edition',
+            experimental: true,
+            available: false,
+            implemented: false,
+            state: 'coming-soon',
+            detail: null,
+            version: null,
+            mcVersion: null,
+            gamePath: null,
+            resourcesPath: null,
+            gameHome: null,
+          },
         ],
         offlineWarnings: [
           en.accounts.warnings.online,
@@ -1280,14 +1372,17 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     }
     case 'create_instance': {
       const req = arg<Record<string, unknown>>(args, 'request') ?? {};
-      const loader = (req.loader as LoaderKind) ?? 'vanilla';
+      const edition = String(req.edition ?? 'java');
+      const isHorizon = edition === 'horizon';
+      const loader = isHorizon ? 'vanilla' : ((req.loader as LoaderKind) ?? 'vanilla');
       const now = new Date().toISOString();
       const inst = mkInstance({
         id: uid('inst'),
+        edition,
         name: String(req.name ?? 'New instance'),
-        mcVersion: String(req.mcVersion ?? '1.21.1'),
+        mcVersion: isHorizon ? '26.3' : String(req.mcVersion ?? '1.21.1'),
         loader,
-        loaderVersion: (req.loaderVersion as string | null) ?? null,
+        loaderVersion: isHorizon ? null : ((req.loaderVersion as string | null) ?? null),
         icon: (req.icon as string | null) ?? null,
         accent: (req.accent as string | null) ?? null,
         memoryMb: Number(req.memoryMb ?? settings.defaultMemoryMb),
@@ -1399,6 +1494,18 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const instanceId = String(arg<string>(args, 'instanceId'));
       const inst = instances.find((i) => i.id === instanceId);
       if (!inst) throw new ApiError('not-found', 'Instance not found');
+      if (inst.edition === 'horizon') {
+        return simulateTask({
+          kind: 'install',
+          label: `Checking ${inst.name}`,
+          instanceId,
+          durationMs: 280,
+          totalBytes: 0,
+          filesTotal: 1,
+          stages: [{ until: 1, stage: 'done', label: 'Horizon install is already prepared' }],
+          onDone: () => {},
+        });
+      }
       return simulateTask({
         kind: 'install',
         label: `Installing ${inst.name}`,
@@ -1740,7 +1847,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
         ].join('\n');
       }
       const you = accounts.find((a) => a.kind === 'microsoft')?.username ?? 'Player';
-      return LOG_SAMPLE.map((l) => l.replace('LapisPlayer', you)).join('\n');
+      const sample = String(arg<string>(args, 'instanceId')) === 'inst-horizon' ? HORIZON_LOG : LOG_SAMPLE;
+      return sample.map((l) => l.replace('LapisPlayer', you)).join('\n');
     }
     case 'list_instance_files': {
       const instanceId = String(arg<string>(args, 'instanceId'));
@@ -1749,6 +1857,9 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       if (ex) return clone(ex[folder] ?? []);
       if (folder === 'saves' && (instanceId === 'inst-neoforge' || instanceId === 'inst-gearworks')) {
         return [{ name: 'Factory World', path: '/mock/saves/Factory World', isDir: true, size: 0, modifiedMs: NOW - 4 * 86400000 }];
+      }
+      if (folder === 'saves' && instanceId === 'inst-horizon') {
+        return [{ name: 'New World', path: '/mock/horizon/saves/New World', isDir: true, size: 0, modifiedMs: NOW - 86400000 }];
       }
       return [];
     }

@@ -1,16 +1,19 @@
 # Horizon edition: findings and plan
 
-Status: planned, not implemented. Horizon and Bedrock currently appear in the UI as
-"coming soon" (create wizard edition picker).
+Status: **implemented** (2026-12-22). Lapis detects the user's prepared Horizon
+install and starts `horizon-client` directly, without opening the Horizon launcher.
+Bedrock remains a genuine "coming soon" state in the edition picker.
 
 ## What Horizon is
 
-- **Horizon** is Minecraft 26.4.1 rewritten from scratch in Rust by the Horizon Team
-  (<https://github.com/horizon-rust/horizon>, <https://playhorizon.dev>).
+- **Horizon** is Minecraft rewritten in Rust by the Horizon Team
+  (<https://github.com/horizon-rust/horizon>, <https://playhorizon.dev>). The current
+  install target is **Minecraft 26.3**, read from `research-lock.json` →
+  `minecraft.version`.
 - Licence: **GNU LGPL v3 or later** for Horizon's own code (older merged code stays MIT).
   The original brief said MIT; use LGPL in any future notices.
 - It ships **no Minecraft files**. It needs your own Java Edition install: install
-  version 26.4.1 and start it once, then Horizon builds its resources from that.
+  the matching Java version and start it once, then Horizon prepares its resources.
 - It has its **own mod system** and shader packs, not Java mods, and its own launcher
   and CLI.
 - Platforms: Windows x64/ARM64, macOS 12+, Linux x86-64.
@@ -91,22 +94,46 @@ the Horizon launcher out of the Play path.
 3. Decide which of the two processes (`horizon-launcher` vs the game) is the long-term
    integration target.
 
-## Implementation plan (after research)
+## Implemented
 
-1. **Detection** (`editions/horizon.rs` behind the `horizon` cargo feature):
-   locate an existing Horizon install and the game executable; return versions through
-   the `Edition` trait. Report a friendly "install Horizon once" state when missing.
-2. **Launch**: build arguments from the detected install, reuse the existing Microsoft
-   account session (Horizon requires an account that owns Java), spawn the game, stream
-   stdout/stderr into the console view, report exit codes.
-3. **Resources**: if the one-time resource build can be invoked headlessly, run it as a
-   cancellable task with progress; otherwise detect the "not built yet" state and point
-   the user at the one-time Horizon launcher setup.
-4. **UI**: flip the Horizon card from "coming soon" to available when the backend says
-   so; add Horizon-specific tabs (no Java memory/loader settings, no Modrinth), edition
-   badges and wizard fields (existing Java install picker).
-5. **Tests**: fixtures for install layout and argument building; a fake game executable
-   for the process tests; manual smoke test on the user's machine.
+- [x] **Detection** (`editions/horizon.rs`, `horizon` feature on by default): scans
+  `<launcher home>/versions/<tag>`, requires `.installed` + `horizon-client[.exe]`,
+  numeric version ordering, `research-lock.json` Minecraft version (fallback `26.3`),
+  prepared-resources marker `<version>/.local/horizon-client/<mc>/horizon-resources.json`.
+  Picks the newest prepared install; reports ready / needs-setup / not-installed.
+- [x] **Launch** (`service.rs`, `launch/process.rs`): spawns `horizon-client` directly
+  with `--resources`, `--name`, optional `--width/--height`, quick-play
+  singleplayer/multiplayer (Realms rejected), and a short-lived `--session-file` for
+  Microsoft accounts only (private perms, removed on spawn failure or after 120 s).
+  Offline accounts pass `--name` only. cwd and `HORIZON_HOME` point at the Horizon
+  game home; stdout/stderr stream to the console and exit codes go through the crash
+  analysis path.
+- [x] **Resources**: not built by Lapis. The readiness check requires the marker written
+  by Horizon's own one-time preparation and points the user at the Horizon launcher
+  when it is missing.
+- [x] **Instances**: Horizon instances force Vanilla, use the detected Minecraft
+  version, skip Java downloads and resolve saves/logs/crash reports/files through the
+  shared Horizon game home.
+- [x] **UI**: edition cards come from the structured backend catalog and show Ready /
+  Setup needed / Coming soon / Experimental badges. A ready Horizon goes straight to
+  the Details step with detected install paths and creates without a Java install;
+  Java-only memory/preset/loader fields and instance tabs (Mods, Modrinth, memory/JVM)
+  are hidden. Settings lists edition states; Horizon instances show Horizon metadata.
+- [x] **Mock + screenshots**: mock catalog marks Horizon ready (v0.2.97, Minecraft
+  26.3), simulates a direct Horizon launch, and ships a mock Horizon instance.
+  `create-horizon.png` captures the ready Details step; `create-bedrock.png` captures
+  Bedrock's coming-soon pane.
+- [x] **Tests**: unit tests for detection, numeric ordering, fallback, readiness,
+  session-file shape/permissions and argument building; catalog tests; service smoke
+  test against the local v0.2.97 install launched `horizon-client.exe` directly and
+  rendered its first frame.
+
+## Known Horizon limits
+
+- `--fullscreen` is not passed yet; set fullscreen in Horizon's own options.
+- All Horizon instances share one Horizon game home (no per-instance isolation yet).
+- Horizon's native mod format is not managed by Lapis; Modrinth stays Java-only.
+- Realms quick play is rejected.
 
 ## Risks
 

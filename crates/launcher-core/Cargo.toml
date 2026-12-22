@@ -8,8 +8,9 @@ authors.workspace = true
 repository.workspace = true
 
 [features]
-default = []
-# Extension-point stubs for future editions. They compile to "not implemented yet".
+# Horizon (direct launch of the installed horizon-client) is on by default.
+# Bedrock is still an extension-point stub.
+default = ["horizon"]
 horizon = []
 bedrock = []
 

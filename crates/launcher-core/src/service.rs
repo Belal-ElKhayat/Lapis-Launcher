@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
@@ -14,7 +14,7 @@ use crate::accounts::{AccountManager, LaunchSession};
 use crate::db::Database;
 use crate::download::progress::{ProgressSink, ProgressUpdate};
 use crate::download::queue::{DownloadItem, DownloadOptions, DownloadQueue};
-use crate::editions::{self, JavaEdition};
+use crate::editions::{self, EditionStatus, JavaEdition};
 use crate::error::{LauncherError, Result};
 use crate::http::{ReqwestBackend, SharedHttp};
 use crate::instances::import_export::{self, ExportOptions, ExportSummary};
@@ -28,7 +28,7 @@ use crate::launch::args::{
 use crate::launch::classpath::build_classpath;
 use crate::launch::crash::{self, latest_crash_report, latest_log, CrashAnalysis};
 use crate::launch::natives::{extract_natives, NativeJar};
-use crate::launch::process::{spawn_game, ConsoleSink, GameProcess};
+use crate::launch::process::{spawn_game, spawn_program, ConsoleSink, GameProcess};
 use crate::loaders::{self, LoaderVersionInfo};
 use crate::modrinth::client::{ModrinthClient, SearchQuery};
 use crate::modrinth::install::{
@@ -55,6 +55,8 @@ pub struct LaunchOptions {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct CreateInstanceRequest {
+    /// Edition id: "java" (default) or "horizon".
+    pub edition: Option<String>,
     pub name: String,
     pub mc_version: String,
     pub loader: LoaderKind,
@@ -91,17 +93,24 @@ pub struct InstalledVersion {
 }
 
 #[derive(Clone, Debug)]
-pub struct InstallReport {
-    pub version_id: String,
-    pub java: JavaInstall,
-    pub java_required_major: u32,
-    pub installed: InstalledVersion,
+pub enum InstallReport {
+    Java {
+        version_id: String,
+        java: JavaInstall,
+        java_required_major: u32,
+        installed: Box<InstalledVersion>,
+    },
+    Horizon {
+        install: editions::horizon::HorizonInstall,
+    },
 }
 
 pub struct LaunchedGame {
     pub instance_id: String,
     pub process: GameProcess,
-    pub natives_dir: PathBuf,
+    /// Temporary natives folder to clean up when the game exits. Horizon
+    /// launches directly and needs none.
+    pub natives_dir: Option<PathBuf>,
     pub started: Instant,
 }
 
@@ -705,7 +714,27 @@ impl Launcher {
         cancel: CancellationToken,
     ) -> Result<InstallReport> {
         let mut instance = self.instances.get(instance_id)?;
-        editions::unsupported_edition(&instance.edition)?;
+        if instance.edition == "horizon" {
+            editions::ensure_implemented("horizon")?;
+            let install =
+                editions::horizon::detect().ok_or_else(editions::horizon::not_ready_error)?;
+            std::fs::create_dir_all(&install.game_home)?;
+            self.emit_stage(
+                &progress,
+                task_id,
+                "prepare",
+                &format!(
+                    "Horizon {} · Minecraft {} is ready",
+                    install.version, install.mc_version
+                ),
+            );
+            if instance.mc_version != install.mc_version {
+                instance.mc_version = install.mc_version.clone();
+                self.instances.save(&instance)?;
+            }
+            return Ok(InstallReport::Horizon { install });
+        }
+        editions::ensure_implemented(&instance.edition)?;
         let version_id = self
             .prepare_loader(&instance, &progress, task_id, &cancel)
             .await?;
@@ -722,21 +751,22 @@ impl Launcher {
         let installed = self
             .install_version(&version_id, progress.clone(), task_id, "", cancel.clone())
             .await?;
+        let java_required_major = installed.java_major;
         let java = self
             .ensure_java_for(
                 &instance,
-                installed.java_major,
+                java_required_major,
                 installed.java_component.as_deref(),
                 progress.clone(),
                 task_id,
                 cancel,
             )
             .await?;
-        Ok(InstallReport {
+        Ok(InstallReport::Java {
             version_id,
             java,
-            java_required_major: installed.java_major,
-            installed,
+            java_required_major,
+            installed: Box::new(installed),
         })
     }
 
@@ -786,13 +816,34 @@ impl Launcher {
         cancel: CancellationToken,
     ) -> Result<LaunchedGame> {
         let instance = self.instances.get(instance_id)?;
+        if instance.edition == "horizon" {
+            return self
+                .launch_horizon(
+                    instance_id,
+                    session,
+                    options,
+                    console,
+                    progress,
+                    task_id,
+                    cancel,
+                )
+                .await;
+        }
         editions::unsupported_edition(&instance.edition)?;
         let report = self
             .install_instance(instance_id, progress.clone(), task_id, cancel.clone())
             .await?;
         // Reload: install_instance may have saved the resolved version id.
         let instance = self.instances.get(instance_id)?;
-        let installed = report.installed;
+        let InstallReport::Java {
+            java, installed, ..
+        } = report
+        else {
+            return Err(LauncherError::Other(
+                "Expected a Java install report for a Java instance.".into(),
+            ));
+        };
+        let installed = *installed;
         let json = &installed.json;
         let game_dir = instance.game_dir(&self.paths);
         std::fs::create_dir_all(&game_dir)?;
@@ -822,13 +873,7 @@ impl Launcher {
             }
         }
 
-        let quick_play = options.quick_play.as_deref().and_then(parse_quick_play);
-        if options.quick_play.is_some() && quick_play.is_none() {
-            return Err(LauncherError::InvalidInput(
-                "Quick play must look like multiplayer:host:port or singleplayer:world-folder."
-                    .into(),
-            ));
-        }
+        let quick_play = parse_launch_quick_play(&options)?;
         let resolution = if options.ignore_resolution {
             None
         } else {
@@ -873,7 +918,7 @@ impl Launcher {
 
         self.emit_stage(&progress, task_id, "launch", "Starting Minecraft");
         let process = spawn_game(
-            &report.java.path,
+            &java.path,
             &jvm_args,
             &main_class,
             &game_args,
@@ -892,9 +937,110 @@ impl Launcher {
         Ok(LaunchedGame {
             instance_id: instance.id.clone(),
             process,
-            natives_dir,
+            natives_dir: Some(natives_dir),
             started: Instant::now(),
         })
+    }
+
+    /// Horizon: launch the installed `horizon-client` executable directly.
+    #[allow(clippy::too_many_arguments)]
+    async fn launch_horizon(
+        &self,
+        instance_id: &str,
+        session: LaunchSession,
+        options: LaunchOptions,
+        console: ConsoleSink,
+        progress: ProgressSink,
+        task_id: &str,
+        cancel: CancellationToken,
+    ) -> Result<LaunchedGame> {
+        let report = self
+            .install_instance(instance_id, progress.clone(), task_id, cancel)
+            .await?;
+        let InstallReport::Horizon { install } = report else {
+            return Err(LauncherError::Other(
+                "Expected a Horizon install report for a Horizon instance.".into(),
+            ));
+        };
+        let instance = self.instances.get(instance_id)?;
+        std::fs::create_dir_all(&install.game_home)?;
+        let quick_play = parse_launch_quick_play(&options)?;
+        if matches!(quick_play, Some(QuickPlay::Realms(_))) {
+            return Err(LauncherError::Unsupported(
+                "Horizon does not support Realms quick play yet.".into(),
+            ));
+        }
+        let resolution = if options.ignore_resolution {
+            None
+        } else {
+            instance.resolution
+        };
+        let session_file = if editions::horizon::needs_session_file(&session) {
+            Some(editions::horizon::write_session_file(
+                &self.paths.cache_dir.join("horizon-sessions"),
+                &session,
+            )?)
+        } else {
+            None
+        };
+        let args = editions::horizon::build_launch_args(
+            &install,
+            &session.username,
+            session_file.as_deref(),
+            resolution,
+            quick_play.as_ref(),
+        );
+        let env = vec![(
+            "HORIZON_HOME".to_string(),
+            install.game_home.to_string_lossy().to_string(),
+        )];
+        self.emit_stage(&progress, task_id, "launch", "Starting Horizon");
+        let process = match spawn_program(&install.game, &args, &install.game_home, &env, console) {
+            Ok(process) => process,
+            Err(e) => {
+                if let Some(path) = &session_file {
+                    let _ = std::fs::remove_file(path);
+                }
+                return Err(e);
+            }
+        };
+        // Horizon reads the session file once and deletes it; clean it up if
+        // the game exits before reading it.
+        if let Some(path) = session_file {
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(120)).await;
+                let _ = std::fs::remove_file(path);
+            });
+        }
+        tracing::info!(
+            target: "lapis::launch",
+            instance = %instance.id,
+            pid = ?process.pid,
+            horizon = %install.version,
+            "started: {}",
+            process.command_preview
+        );
+        let _ = self.instances.touch_last_played(instance_id);
+        Ok(LaunchedGame {
+            instance_id: instance.id.clone(),
+            process,
+            natives_dir: None,
+            started: Instant::now(),
+        })
+    }
+
+    /// Game directory used for saves, logs, crash reports and "open folder".
+    /// Horizon keeps its data in the shared Horizon game home; Java uses the
+    /// instance's isolated `minecraft/` folder.
+    pub fn effective_game_dir(&self, instance: &Instance) -> PathBuf {
+        if instance.edition == "horizon" {
+            editions::horizon::detect()
+                .map(|install| install.game_home)
+                .or_else(editions::horizon::game_home)
+                .unwrap_or_else(|| instance.game_dir(&self.paths))
+        } else {
+            instance.game_dir(&self.paths)
+        }
     }
 
     /// Wait for the game to exit, analyse a crash, record play time and clean
@@ -916,11 +1062,13 @@ impl Launcher {
             .instances
             .get(&game.instance_id)
             .ok()
-            .map(|i| i.game_dir(&self.paths));
+            .map(|i| self.effective_game_dir(&i));
         let crash_report_path = game_dir.as_deref().and_then(latest_crash_report);
         let latest_log_path = game_dir.as_deref().and_then(latest_log);
         let _ = self.instances.record_playtime(&game.instance_id, ran_secs);
-        let _ = std::fs::remove_dir_all(&game.natives_dir);
+        if let Some(natives_dir) = &game.natives_dir {
+            let _ = std::fs::remove_dir_all(natives_dir);
+        }
         GameExit {
             instance_id: game.instance_id.clone(),
             exit_code,
@@ -941,20 +1089,41 @@ impl Launcher {
                 "Give the instance a name.".into(),
             ));
         }
-        if req.mc_version.trim().is_empty() {
-            return Err(LauncherError::InvalidInput(
-                "Pick a Minecraft version.".into(),
-            ));
-        }
-        if !valid_version_id(req.mc_version.trim()) {
-            return Err(LauncherError::InvalidInput(
-                "Invalid Minecraft version id.".into(),
-            ));
-        }
+        let edition = req
+            .edition
+            .as_deref()
+            .unwrap_or("java")
+            .trim()
+            .to_ascii_lowercase();
+        editions::ensure_implemented(&edition)?;
+        let mc_version = if edition == "horizon" {
+            let install =
+                editions::horizon::detect().ok_or_else(editions::horizon::not_ready_error)?;
+            install.mc_version
+        } else {
+            if req.mc_version.trim().is_empty() {
+                return Err(LauncherError::InvalidInput(
+                    "Pick a Minecraft version.".into(),
+                ));
+            }
+            if !valid_version_id(req.mc_version.trim()) {
+                return Err(LauncherError::InvalidInput(
+                    "Invalid Minecraft version id.".into(),
+                ));
+            }
+            req.mc_version.trim().to_string()
+        };
         let settings = self.settings().unwrap_or_default();
-        let mut instance = Instance::new(name, req.mc_version.trim());
-        instance.loader = req.loader;
-        instance.loader_version = req.loader_version.filter(|v| !v.trim().is_empty());
+        let mut instance = Instance::new(name, &mc_version);
+        instance.edition = edition.clone();
+        if edition == "horizon" {
+            // Horizon does not use Java mod loaders.
+            instance.loader = LoaderKind::Vanilla;
+            instance.loader_version = None;
+        } else {
+            instance.loader = req.loader;
+            instance.loader_version = req.loader_version.filter(|v| !v.trim().is_empty());
+        }
         instance.icon = req.icon.filter(|i| !i.trim().is_empty());
         instance.accent = req.accent;
         instance.memory_mb = req.memory_mb.unwrap_or(settings.default_memory_mb);
@@ -1249,7 +1418,7 @@ impl Launcher {
 
     // ---- catalog ----
 
-    pub fn edition_catalog(&self) -> Vec<(&'static str, &'static str, bool, bool)> {
+    pub fn edition_catalog(&self) -> Vec<EditionStatus> {
         editions::edition_catalog()
     }
 
@@ -1304,6 +1473,16 @@ fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     }
     std::fs::rename(&tmp, path)?;
     Ok(())
+}
+
+fn parse_launch_quick_play(options: &LaunchOptions) -> Result<Option<QuickPlay>> {
+    let quick_play = options.quick_play.as_deref().and_then(parse_quick_play);
+    if options.quick_play.is_some() && quick_play.is_none() {
+        return Err(LauncherError::InvalidInput(
+            "Quick play must look like multiplayer:host:port or singleplayer:world-folder.".into(),
+        ));
+    }
+    Ok(quick_play)
 }
 
 /// Parse `multiplayer:host:port`, `singleplayer:world` or `realms:id`.

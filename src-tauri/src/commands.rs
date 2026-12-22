@@ -66,6 +66,15 @@ pub struct EditionInfo {
     pub display_name: String,
     pub experimental: bool,
     pub available: bool,
+    pub implemented: bool,
+    /// "ready" | "needs-setup" | "not-installed" | "coming-soon"
+    pub state: String,
+    pub detail: Option<String>,
+    pub version: Option<String>,
+    pub mc_version: Option<String>,
+    pub game_path: Option<String>,
+    pub resources_path: Option<String>,
+    pub game_home: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -112,11 +121,19 @@ pub async fn bootstrap(state: State<'_, AppState>) -> CmdResult<BootstrapInfo> {
     let editions = launcher
         .edition_catalog()
         .into_iter()
-        .map(|(id, display_name, experimental, available)| EditionInfo {
-            id: id.to_string(),
-            display_name: display_name.to_string(),
-            experimental,
-            available,
+        .map(|e| EditionInfo {
+            id: e.id,
+            display_name: e.display_name,
+            experimental: e.experimental,
+            available: e.available,
+            implemented: e.implemented,
+            state: e.state,
+            detail: e.detail,
+            version: e.version,
+            mc_version: e.mc_version,
+            game_path: e.game_path,
+            resources_path: e.resources_path,
+            game_home: e.game_home,
         })
         .collect();
     let info = BootstrapInfo {
@@ -872,11 +889,8 @@ pub async fn list_instance_files(
         )));
     }
     let launcher = state.launcher()?;
-    let dir = launcher
-        .instances
-        .get(&instance_id)?
-        .game_dir(&launcher.paths)
-        .join(&folder);
+    let instance = launcher.instances.get(&instance_id)?;
+    let dir = launcher.effective_game_dir(&instance).join(&folder);
     let mut out = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&dir) {
         for entry in entries.flatten() {
@@ -1131,10 +1145,8 @@ pub async fn list_instance_logs(
     instance_id: String,
 ) -> CmdResult<Vec<LogEntry>> {
     let launcher = state.launcher()?;
-    let game_dir = launcher
-        .instances
-        .get(&instance_id)?
-        .game_dir(&launcher.paths);
+    let instance = launcher.instances.get(&instance_id)?;
+    let game_dir = launcher.effective_game_dir(&instance);
     let mut out = Vec::new();
     for (dir, kind) in [("logs", "log"), ("crash-reports", "crash")] {
         let Ok(entries) = std::fs::read_dir(game_dir.join(dir)) else {
@@ -1174,10 +1186,8 @@ pub async fn read_instance_log(
     name: String,
 ) -> CmdResult<String> {
     let launcher = state.launcher()?;
-    let game_dir = launcher
-        .instances
-        .get(&instance_id)?
-        .game_dir(&launcher.paths);
+    let instance = launcher.instances.get(&instance_id)?;
+    let game_dir = launcher.effective_game_dir(&instance);
     if !(name.starts_with("logs/") || name.starts_with("crash-reports/"))
         || name.contains("..")
         || name.contains(':')
@@ -1205,10 +1215,8 @@ pub async fn open_instance_folder(
     instance_id: String,
 ) -> CmdResult<()> {
     let launcher = state.launcher()?;
-    let dir = launcher
-        .instances
-        .get(&instance_id)?
-        .game_dir(&launcher.paths);
+    let instance = launcher.instances.get(&instance_id)?;
+    let dir = launcher.effective_game_dir(&instance);
     std::fs::create_dir_all(&dir)?;
     open::that(&dir).map_err(|e| LauncherError::Other(format!("could not open folder: {e}")))
 }

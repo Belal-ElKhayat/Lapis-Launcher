@@ -31,6 +31,6 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 open = "5"
 
 [features]
-default = []
+default = ["horizon"]
 horizon = ["launcher-core/horizon"]
 bedrock = ["launcher-core/bedrock"]

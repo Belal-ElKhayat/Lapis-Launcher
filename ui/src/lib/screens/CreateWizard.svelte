@@ -25,7 +25,7 @@
   import Gem from '../components/Gem.svelte';
   import { listLoaderVersions, listVersions } from '../api/system';
   import { createInstance } from '../api/instances';
-  import type { LoaderKind, LoaderVersionInfo, VersionSummary } from '../api/types';
+  import type { EditionInfo, LoaderKind, LoaderVersionInfo, VersionSummary } from '../api/types';
 
   const ICONS = ['🌿', '⚗️', '⚙️', '🧪', '⚡', '📼', '🧊', '📦', '🏕️', '🌌', '🗺️', '🔥', '💎', '🐉', '🛠️', '🎯'];
   const LOADER_OPTIONS: { id: LoaderKind; glyph: string; title: string; text: string }[] = [
@@ -44,19 +44,83 @@
   let versionSearch = $state('');
   let selectedVersion = $state<string | null>(null);
 
-  type EditionId = 'java' | 'horizon' | 'bedrock';
-  let edition = $state<EditionId>('java');
-  const EDITION_OPTIONS: {
-    id: EditionId;
-    glyph: string;
-    label: string;
-    text: string;
-    available: boolean;
-  }[] = [
-    { id: 'java', glyph: '◆', label: t.editions.java, text: t.editions.javaText, available: true },
-    { id: 'horizon', glyph: '⚡', label: t.editions.horizon, text: t.editions.horizonText, available: false },
-    { id: 'bedrock', glyph: '🧱', label: t.editions.bedrock, text: t.editions.bedrockText, available: false },
+  const EDITION_GLYPHS: Record<string, string> = { java: '◆', horizon: '⚡', bedrock: '🧱' };
+  const FALLBACK_EDITIONS: EditionInfo[] = [
+    {
+      id: 'java',
+      displayName: 'Minecraft: Java Edition',
+      experimental: false,
+      available: true,
+      implemented: true,
+      state: 'ready',
+      detail: null,
+      version: null,
+      mcVersion: null,
+      gamePath: null,
+      resourcesPath: null,
+      gameHome: null,
+    },
+    {
+      id: 'horizon',
+      displayName: 'Horizon',
+      experimental: true,
+      available: false,
+      implemented: true,
+      state: 'not-installed',
+      detail: null,
+      version: null,
+      mcVersion: null,
+      gamePath: null,
+      resourcesPath: null,
+      gameHome: null,
+    },
+    {
+      id: 'bedrock',
+      displayName: 'Minecraft: Bedrock Edition',
+      experimental: true,
+      available: false,
+      implemented: false,
+      state: 'coming-soon',
+      detail: null,
+      version: null,
+      mcVersion: null,
+      gamePath: null,
+      resourcesPath: null,
+      gameHome: null,
+    },
   ];
+  let edition = $state('java');
+  const editionOptions = $derived(app.editions.length > 0 ? app.editions : FALLBACK_EDITIONS);
+
+  function editionName(ed: EditionInfo): string {
+    if (ed.id === 'java') return t.editions.java;
+    if (ed.id === 'horizon') return t.editions.horizon;
+    if (ed.id === 'bedrock') return t.editions.bedrock;
+    return ed.displayName;
+  }
+  function editionText(ed: EditionInfo): string {
+    if (ed.id === 'java') return t.editions.javaText;
+    if (ed.id === 'horizon') return t.editions.horizonText;
+    if (ed.id === 'bedrock') return t.editions.bedrockText;
+    return ed.detail ?? '';
+  }
+  function editionGlyph(ed: EditionInfo): string {
+    return EDITION_GLYPHS[ed.id] ?? '◆';
+  }
+  const selectedEditionInfo = $derived(editionOptions.find((e) => e.id === edition) ?? null);
+  const isJava = $derived(edition === 'java');
+  const horizonReady = $derived(edition === 'horizon' && selectedEditionInfo?.state === 'ready');
+  const horizonComingSoon = $derived(
+    edition === 'horizon' &&
+      (!selectedEditionInfo || !selectedEditionInfo.implemented || selectedEditionInfo.state === 'coming-soon')
+  );
+
+  function selectEdition(id: string) {
+    if (edition === id) return;
+    edition = id;
+    step = 0;
+    nameTouched = false;
+  }
 
   // Virtualized version list
   const ROW = 48;
@@ -165,10 +229,12 @@
   });
 
   const defaultName = $derived(
-    fmt(t.wizard.nameDefault, {
-      loader: loader === 'vanilla' ? 'Minecraft' : loaderLabel(loader),
-      version: selectedVersion ?? '',
-    })
+    edition === 'horizon'
+      ? fmt(t.wizard.nameDefaultHorizon, { version: selectedEditionInfo?.version ?? '' }).trim()
+      : fmt(t.wizard.nameDefault, {
+          loader: loader === 'vanilla' ? 'Minecraft' : loaderLabel(loader),
+          version: selectedVersion ?? '',
+        })
   );
 
   $effect(() => {
@@ -198,21 +264,26 @@
     return load === 'vanilla' ? base : `${base} +`;
   }
 
-  const selectedEdition = $derived(
-    EDITION_OPTIONS.find((e) => e.id === edition) ?? EDITION_OPTIONS[0]
-  );
   const javaMajor = $derived(estimateJava(selectedVersion));
   const loaderReady = $derived(loader === 'vanilla' || (!loaderLoading && !loaderError && loaderVer !== null));
+  const steps = $derived(
+    isJava
+      ? [t.wizard.steps.version, t.wizard.steps.loader, t.wizard.steps.details]
+      : horizonReady
+        ? [t.wizard.steps.details]
+        : []
+  );
   const canNext = $derived.by(() => {
-    if (step === 0) return edition === 'java' && !!selectedVersion;
+    if (!isJava) return true;
+    if (step === 0) return !!selectedVersion;
     if (step === 1) return loaderReady;
     return true;
   });
 
   function next() {
-    if (!canNext) return;
-    if (step < 2) step += 1;
-    else void create();
+    if (steps.length === 0 || !canNext) return;
+    if (step < steps.length - 1) step += 1;
+    else if (isJava || horizonReady) void create();
   }
 
   function back() {
@@ -221,23 +292,28 @@
   }
 
   async function create() {
-    if (creating || edition !== 'java' || !selectedVersion || !loaderReady) return;
+    if (creating) return;
+    const mcVersion = isJava ? selectedVersion : selectedEditionInfo?.mcVersion;
+    if (!mcVersion) return;
+    if (isJava && !loaderReady) return;
+    if (!isJava && !horizonReady) return;
     creating = true;
     try {
       const inst = await createInstance({
+        edition,
         name: name.trim() || defaultName,
-        mcVersion: selectedVersion,
-        loader,
-        loaderVersion: loader === 'vanilla' ? null : loaderVer,
+        mcVersion,
+        loader: isJava ? loader : 'vanilla',
+        loaderVersion: isJava && loader !== 'vanilla' ? loaderVer : null,
         icon,
         accent,
-        memoryMb,
-        jvmPreset: preset,
+        memoryMb: isJava ? memoryMb : null,
+        jvmPreset: isJava ? preset : null,
         group: group.trim() || null,
       });
       toasts.success(fmt(t.toasts.instanceCreated, { name: inst.name }));
       router.navigate({ name: 'instance', id: inst.id });
-      await app.install(inst.id);
+      if (isJava) await app.install(inst.id);
     } catch (e) {
       toasts.error(t.common.error, errorMessage(e), errorDetails(e));
     } finally {
@@ -249,8 +325,6 @@
     selectedVersion = id;
     if (loaderVer) loaderVer = null;
   }
-
-  const steps = [t.wizard.steps.version, t.wizard.steps.loader, t.wizard.steps.details];
 </script>
 
 <div class="screen">
@@ -261,46 +335,58 @@
       </button>
       <div class="wiz-title">
         <h1>{t.wizard.title}</h1>
-        <p class="muted">{fmt(t.wizard.stepOf, { n: step + 1, m: steps.length })}</p>
+        {#if steps.length > 0}
+          <p class="muted">{fmt(t.wizard.stepOf, { n: step + 1, m: steps.length })}</p>
+        {:else}
+          <p class="muted">{t.editions.title}</p>
+        {/if}
       </div>
     </header>
 
-    <ol class="stepper" aria-label={t.wizard.title}>
-      {#each steps as label, i}
-        <li class:active={i === step} class:done={i < step}>
-          <button type="button" class="step-btn" onclick={() => {
-              if (i < step) step = i;
-            }} disabled={i > step}>
-            <span class="step-dot">{#if i < step}<Check size={13} />{:else}{i + 1}{/if}</span>
-            <span class="step-label">{label}</span>
+    <div class="edition-strip">
+      <span class="edition-strip-label">{t.editions.title}</span>
+      <div class="edition-grid" role="radiogroup" aria-label={t.editions.title}>
+        {#each editionOptions as ed (ed.id)}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={edition === ed.id}
+            class="edition-card {edition === ed.id ? 'selected' : ''} {ed.state === 'ready' ? '' : 'soon'}"
+            onclick={() => selectEdition(ed.id)}
+          >
+            <span class="edition-glyph" aria-hidden="true">{editionGlyph(ed)}</span>
+            <span class="edition-name">{editionName(ed)}</span>
+            {#if ed.experimental}<span class="badge">{t.editions.experimental}</span>{/if}
+            {#if ed.state === 'ready' && ed.implemented}
+              <span class="badge badge-success">{t.editions.ready}</span>
+            {:else if ed.state === 'coming-soon' || !ed.implemented}
+              <span class="badge badge-gold">{t.editions.comingSoon}</span>
+            {:else}
+              <span class="badge badge-gold">{t.editions.needsSetup}</span>
+            {/if}
           </button>
-          {#if i < steps.length - 1}<span class="step-line" class:filled={i < step}></span>{/if}
-        </li>
-      {/each}
-    </ol>
+        {/each}
+      </div>
+    </div>
 
-    {#if step === 0}
+    {#if steps.length > 0}
+      <ol class="stepper" aria-label={t.wizard.title}>
+        {#each steps as label, i}
+          <li class:active={i === step} class:done={i < step}>
+            <button type="button" class="step-btn" onclick={() => {
+                if (i < step) step = i;
+              }} disabled={i > step}>
+              <span class="step-dot">{#if i < step}<Check size={13} />{:else}{i + 1}{/if}</span>
+              <span class="step-label">{label}</span>
+            </button>
+            {#if i < steps.length - 1}<span class="step-line" class:filled={i < step}></span>{/if}
+          </li>
+        {/each}
+      </ol>
+    {/if}
+
+    {#if isJava && step === 0}
       <div class="step-pane fade-in">
-        <div class="edition-strip">
-          <span class="edition-strip-label">{t.editions.title}</span>
-          <div class="edition-grid" role="radiogroup" aria-label={t.editions.title}>
-            {#each EDITION_OPTIONS as ed (ed.id)}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={edition === ed.id}
-                class="edition-card {edition === ed.id ? 'selected' : ''} {ed.available ? '' : 'soon'}"
-                onclick={() => (edition = ed.id)}
-              >
-                <span class="edition-glyph" aria-hidden="true">{ed.glyph}</span>
-                <span class="edition-name">{ed.label}</span>
-                {#if !ed.available}<span class="badge badge-gold">{t.editions.comingSoon}</span>{/if}
-              </button>
-            {/each}
-          </div>
-        </div>
-
-        {#if edition === 'java'}
         <div class="pane-head">
           <h2>{t.wizard.versionTitle}</h2>
           <p class="muted">{t.wizard.versionText}</p>
@@ -411,21 +497,8 @@
             {/if}
           </aside>
         </div>
-        {:else}
-          <div class="pane-head">
-            <h2>{fmt(t.editions.comingSoonTitle, { name: selectedEdition.label })}</h2>
-            <p class="muted">{selectedEdition.text}</p>
-          </div>
-          <div class="card edition-soon">
-            <div class="soon-glyph" aria-hidden="true">{selectedEdition.glyph}</div>
-            <p class="muted soon-text">{t.editions.comingSoonText}</p>
-            <button type="button" class="btn btn-secondary" onclick={() => (edition = 'java')}>
-              {t.editions.backToJava}
-            </button>
-          </div>
-        {/if}
       </div>
-    {:else if step === 1}
+    {:else if isJava && step === 1}
       <div class="step-pane fade-in">
         <div class="pane-head">
           <h2>{t.wizard.loadersTitle}</h2>
@@ -496,14 +569,38 @@
           {/if}
         </div>
       </div>
-    {:else}
+    {:else if (isJava && step === 2) || horizonReady}
       <div class="step-pane fade-in">
         <div class="pane-head">
           <h2>{t.wizard.detailsTitle}</h2>
-          <p class="muted">{t.wizard.detailsText}</p>
+          <p class="muted">{isJava ? t.wizard.detailsText : t.wizard.horizonDetailsText}</p>
         </div>
         <div class="details-layout">
           <div class="card form-card">
+            {#if horizonReady && selectedEditionInfo}
+              <div class="horizon-box">
+                <p class="hbox-title">
+                  <Sparkles size={15} />
+                  {fmt(t.editions.horizonDetected, {
+                    version: selectedEditionInfo.version ?? '',
+                    mcVersion: selectedEditionInfo.mcVersion ?? '',
+                  })}
+                </p>
+                {#if selectedEditionInfo.gamePath}
+                  <p class="muted hbox-path">
+                    <span>{t.wizard.horizonInstall}</span>
+                    <code>{selectedEditionInfo.gamePath}</code>
+                  </p>
+                {/if}
+                {#if selectedEditionInfo.resourcesPath}
+                  <p class="muted hbox-path">
+                    <span>{t.wizard.horizonResources}</span>
+                    <code>{selectedEditionInfo.resourcesPath}</code>
+                  </p>
+                {/if}
+                <p class="muted hbox-note">{t.editions.horizonDirect}</p>
+              </div>
+            {/if}
             <label class="field">
               <span class="field-label">{t.wizard.name}</span>
               <input
@@ -556,31 +653,35 @@
                   {#each groups as g}<option value={g}></option>{/each}
                 </datalist>
               </label>
-              <label class="field">
-                <span class="field-label">{t.wizard.preset}</span>
-                <select class="select" bind:value={preset}>
-                  {#each app.jvmPresets as p (p)}
-                    <option value={p}>{p}</option>
-                  {/each}
-                </select>
-              </label>
+              {#if isJava}
+                <label class="field">
+                  <span class="field-label">{t.wizard.preset}</span>
+                  <select class="select" bind:value={preset}>
+                    {#each app.jvmPresets as p (p)}
+                      <option value={p}>{p}</option>
+                    {/each}
+                  </select>
+                </label>
+              {/if}
             </div>
-            <div class="field">
-              <div class="label-row">
-                <span class="field-label">{t.wizard.memory}</span>
-                <span class="mem-readout">{memoryMb} MB · ≈ {(memoryMb / 1024).toFixed(1)} GB</span>
+            {#if isJava}
+              <div class="field">
+                <div class="label-row">
+                  <span class="field-label">{t.wizard.memory}</span>
+                  <span class="mem-readout">{memoryMb} MB · ≈ {(memoryMb / 1024).toFixed(1)} GB</span>
+                </div>
+                <input
+                  class="range"
+                  type="range"
+                  min="1024"
+                  max="16384"
+                  step="256"
+                  bind:value={memoryMb}
+                  style="--fill:{((memoryMb - 1024) / (16384 - 1024)) * 100}%"
+                  aria-label={t.wizard.memory}
+                />
               </div>
-              <input
-                class="range"
-                type="range"
-                min="1024"
-                max="16384"
-                step="256"
-                bind:value={memoryMb}
-                style="--fill:{((memoryMb - 1024) / (16384 - 1024)) * 100}%"
-                aria-label={t.wizard.memory}
-              />
-            </div>
+            {/if}
           </div>
 
           <aside class="card summary-card">
@@ -593,20 +694,68 @@
             </div>
             <h3 class="sum-name">{name.trim() || defaultName}</h3>
             <ul class="sum-list">
-              <li><span class="muted">{t.instance.overview.version}</span><span>Minecraft {selectedVersion}</span></li>
-              <li>
-                <span class="muted">{t.instance.overview.loader}</span>
-                <span>{loader === 'vanilla' ? t.loader.vanilla : `${loaderLabel(loader)} ${loaderVer ?? ''}`}</span>
-              </li>
-              <li><span class="muted">{t.instance.overview.memory}</span><span>{memoryMb} MB</span></li>
-              <li><span class="muted">{t.instance.overview.java}</span><span>Java {javaMajor}</span></li>
-              <li>
-                <span class="muted">{t.wizard.summary}</span>
-                <span>{fmt(t.wizard.summarySize, { size: estimateSize(selectedVersion, loader) })}</span>
-              </li>
+              {#if isJava}
+                <li><span class="muted">{t.instance.overview.version}</span><span>Minecraft {selectedVersion}</span></li>
+                <li>
+                  <span class="muted">{t.instance.overview.loader}</span>
+                  <span>{loader === 'vanilla' ? t.loader.vanilla : `${loaderLabel(loader)} ${loaderVer ?? ''}`}</span>
+                </li>
+                <li><span class="muted">{t.instance.overview.memory}</span><span>{memoryMb} MB</span></li>
+                <li><span class="muted">{t.instance.overview.java}</span><span>Java {javaMajor}</span></li>
+                <li>
+                  <span class="muted">{t.wizard.summary}</span>
+                  <span>{fmt(t.wizard.summarySize, { size: estimateSize(selectedVersion, loader) })}</span>
+                </li>
+              {:else}
+                <li><span class="muted">{t.wizard.summaryEdition}</span><span>{t.editions.horizon}</span></li>
+                <li><span class="muted">{t.instance.overview.version}</span><span>Minecraft {selectedEditionInfo?.mcVersion}</span></li>
+                <li><span class="muted">{t.wizard.horizonInstall}</span><span>{selectedEditionInfo?.version}</span></li>
+                <li><span class="muted">{t.wizard.summary}</span><span>{t.wizard.summaryHorizonSize}</span></li>
+              {/if}
             </ul>
-            <p class="muted sum-note">{t.wizard.summaryInstall}</p>
+            <p class="muted sum-note">{isJava ? t.wizard.summaryInstall : t.wizard.summaryHorizonInstall}</p>
           </aside>
+        </div>
+      </div>
+    {:else if horizonComingSoon || edition === 'bedrock'}
+      <div class="step-pane fade-in">
+        <div class="pane-head">
+          <h2>
+            {fmt(t.editions.comingSoonTitle, {
+              name: selectedEditionInfo ? editionName(selectedEditionInfo) : t.editions.bedrock,
+            })}
+          </h2>
+          <p class="muted">
+            {selectedEditionInfo?.detail ?? (selectedEditionInfo ? editionText(selectedEditionInfo) : '')}
+          </p>
+        </div>
+        <div class="card edition-soon">
+          <div class="soon-glyph" aria-hidden="true">
+            {selectedEditionInfo ? editionGlyph(selectedEditionInfo) : '🧱'}
+          </div>
+          <p class="muted soon-text">{t.editions.comingSoonText}</p>
+          <button type="button" class="btn btn-secondary" onclick={() => selectEdition('java')}>
+            {t.editions.backToJava}
+          </button>
+        </div>
+      </div>
+    {:else}
+      <div class="step-pane fade-in">
+        <div class="pane-head">
+          <h2>{t.editions.setupTitle}</h2>
+          <p class="muted">{selectedEditionInfo?.detail ?? t.editions.setupIntro}</p>
+        </div>
+        <div class="card edition-soon">
+          <div class="soon-glyph" aria-hidden="true">{editionGlyph(selectedEditionInfo ?? FALLBACK_EDITIONS[1])}</div>
+          <p class="soon-text">{t.editions.setupIntro}</p>
+          <ol class="setup-steps">
+            <li>{t.editions.setupStep1}</li>
+            <li>{t.editions.setupStep2}</li>
+            <li>{t.editions.setupStep3}</li>
+          </ol>
+          <button type="button" class="btn btn-secondary" onclick={() => selectEdition('java')}>
+            {t.editions.backToJava}
+          </button>
         </div>
       </div>
     {/if}
@@ -616,15 +765,22 @@
         <ArrowLeft size={16} /> {step === 0 ? t.instance.back : t.common.back}
       </button>
       <div class="wiz-foot-right">
-        {#if step < 2}
-          <button type="button" class="btn btn-primary btn-lg" onclick={next} disabled={!canNext}>
-            {t.common.next} <ArrowRight size={17} />
-          </button>
-        {:else}
-          <button type="button" class="btn btn-primary btn-lg" onclick={next} disabled={creating || !loaderReady}>
-            {#if creating}<Loader2 size={17} class="spin" />{:else}<Plus size={18} />{/if}
-            {creating ? t.wizard.creating : t.wizard.create}
-          </button>
+        {#if steps.length > 0}
+          {#if step < steps.length - 1}
+            <button type="button" class="btn btn-primary btn-lg" onclick={next} disabled={!canNext}>
+              {t.common.next} <ArrowRight size={17} />
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="btn btn-primary btn-lg"
+              onclick={next}
+              disabled={creating || (isJava ? !loaderReady : !horizonReady)}
+            >
+              {#if creating}<Loader2 size={17} class="spin" />{:else}<Plus size={18} />{/if}
+              {creating ? t.wizard.creating : t.wizard.create}
+            </button>
+          {/if}
         {/if}
       </div>
     </footer>
@@ -1347,6 +1503,58 @@
   .soon-text {
     max-width: 460px;
     line-height: 1.6;
+  }
+  .setup-steps {
+    margin: 0;
+    padding-left: 20px;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    color: var(--text-2);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .setup-steps li::marker {
+    color: var(--accent-2);
+    font-weight: 700;
+  }
+  .horizon-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+  .hbox-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+  .hbox-title :global(svg) {
+    color: var(--accent-2);
+    flex: none;
+  }
+  .hbox-path {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 11.5px;
+  }
+  .hbox-path code {
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+    color: var(--text-2);
+  }
+  .hbox-note {
+    font-size: 12px;
+    line-height: 1.45;
   }
 
   @media (max-width: 1000px) {

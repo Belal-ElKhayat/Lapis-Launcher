@@ -105,8 +105,16 @@
   }
 
   const visibleEditions = $derived(
-    app.editions.filter((e) => e.available || !e.experimental || app.settings.experimentalEditions)
+    app.editions.filter(
+      (e) => e.implemented || e.available || !e.experimental || app.settings.experimentalEditions
+    )
   );
+
+  function editionBadge(ed: { state: string; available: boolean }): string {
+    if (ed.state === 'ready' || ed.available) return t.settings.advanced.editionAvailable;
+    if (ed.state === 'needs-setup' || ed.state === 'not-installed') return t.settings.advanced.editionSetup;
+    return t.settings.advanced.editionStub;
+  }
 
   const javaSourceLabel = (source: string): string => {
     switch (source) {
@@ -446,16 +454,20 @@
               <p class="row-title">{t.settings.advanced.editions}</p>
               <ul class="edition-list">
                 {#each visibleEditions as ed (ed.id)}
-                  <li class="edition-row" class:stub={!ed.available}>
+                  <li class="edition-row" class:stub={ed.state !== 'ready' && !ed.available}>
                     <span class="edition-icon">
-                      {#if ed.available}<Sparkles size={16} />{:else}<Lock size={16} />{/if}
+                      {#if ed.state === 'ready' || ed.available}<Sparkles size={16} />{:else}<Lock size={16} />{/if}
                     </span>
                     <div class="edition-copy">
                       <p class="edition-name">{ed.displayName}</p>
-                      <p class="muted edition-meta">{ed.id}</p>
+                      <p class="muted edition-meta">{ed.detail ?? ed.id}</p>
                     </div>
-                    <span class="badge" class:badge-success={ed.available} class:badge-gold={!ed.available}>
-                      {ed.available ? t.settings.advanced.editionAvailable : t.settings.advanced.editionStub}
+                    <span
+                      class="badge"
+                      class:badge-success={ed.state === 'ready' || ed.available}
+                      class:badge-gold={ed.state !== 'ready' && !ed.available}
+                    >
+                      {editionBadge(ed)}
                     </span>
                   </li>
                 {/each}
