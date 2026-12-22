@@ -537,6 +537,7 @@ textarea {
 .btn-primary {
   background: var(--grad-accent);
   color: var(--accent-contrast);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 45%, transparent);
   box-shadow:
     var(--shadow-glow),
     inset 0 1px 0 rgba(255, 255, 255, 0.22);
@@ -583,6 +584,7 @@ textarea {
 .btn-gold {
   background: linear-gradient(135deg, var(--gold-2), var(--gold));
   color: #2a1c00;
+  border: 1px solid color-mix(in srgb, var(--gold-2) 60%, transparent);
   box-shadow: 0 8px 24px -10px color-mix(in srgb, var(--gold) 60%, transparent);
 }
 .btn-sm {
@@ -740,6 +742,18 @@ textarea {
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--text-muted);
+}
+
+/* Numerals stay steady while progress, clock and playtime values change. */
+.hero-meta,
+.stat-value,
+.side-version,
+.v-date,
+.sum-list,
+.side-facts,
+.acc-meta,
+.mono {
+  font-variant-numeric: tabular-nums;
 }
 
 .muted {

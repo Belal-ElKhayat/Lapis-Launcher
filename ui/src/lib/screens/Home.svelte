@@ -96,7 +96,9 @@
               {/if}
             </div>
           </div>
-          <p class="hero-hint">{t.home.hero.firstRun}</p>
+          <p class="hero-hint">
+            {hero.edition === 'horizon' ? t.editions.horizonDirect : t.home.hero.firstRun}
+          </p>
         </div>
         <div class="hero-art" aria-hidden="true">
           <span class="hero-orbit orbit-1"></span>
@@ -417,7 +419,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
     gap: 26px;
-    margin-top: 30px;
+    margin-top: 24px;
     align-items: start;
   }
   .home-main {
@@ -429,7 +431,7 @@
   .home-side {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     min-width: 0;
   }
   .link-more {
@@ -500,7 +502,7 @@
 
   .account-card,
   .notes-card {
-    padding: 18px;
+    padding: 16px 18px;
   }
   .account-row {
     display: flex;
@@ -557,11 +559,11 @@
   }
   .notes-list {
     list-style: none;
-    margin: 12px 0 0;
+    margin: 10px 0 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
   }
   .notes-list li {
     display: flex;
@@ -584,7 +586,7 @@
   }
   .note-text {
     font-size: 12px;
-    line-height: 1.45;
+    line-height: 1.4;
     margin-top: 2px;
   }
 

@@ -122,6 +122,7 @@ While it is active, the Accounts screen shows a banner: "Developer mode: offline
 - [Progress](docs/PROGRESS.md) — what is finished and what is not verified yet
 - [Horizon plan](docs/HORIZON_PLAN.md) — Horizon integration notes and limits
 - [Horizon setup guide](docs/HORIZON_SETUP.md) — step-by-step install and troubleshooting for new users
+- [Bedrock plan](docs/BEDROCK_PLAN.md) — feasibility, licensing limits and an implementation plan for Bedrock Edition
 - [Known issues](docs/KNOWN_ISSUES.md)
 - [Smoke test](docs/SMOKE_TEST.md) — manual test script, including mock-mode checks
 - [Motion](docs/MOTION.md) — animation system and accessibility
@@ -129,4 +130,4 @@ While it is active, the Accounts screen shows a banner: "Developer mode: offline
 
 ## License
 
-MIT. See the license text in the repository metadata. Lapis Launcher is not affiliated with Mojang or Microsoft. The gem icon is original artwork drawn for this project.
+Lapis Launcher is released under the [MIT License](LICENSE). It is not affiliated with Mojang or Microsoft. The gem icon is original artwork drawn for this project. Horizon is a separate LGPL-3.0-or-later project; no Horizon binaries are bundled.

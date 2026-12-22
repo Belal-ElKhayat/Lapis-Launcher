@@ -97,8 +97,17 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Verified on the local machine: detected prepared Horizon v0.2.97 (Minecraft 26.3) and launched `horizon-client.exe` directly through `Launcher::launch_with_session` for 6 seconds; the game rendered its first frame and stayed alive, with no Horizon launcher process started
 - [ ] Horizon fullscreen flag, per-instance Horizon isolation and Horizon mod management are not implemented (see [HORIZON_PLAN.md](HORIZON_PLAN.md))
 
+## Public release preparation (2026-12-22)
+
+- [x] Root MIT `LICENSE` added (README, Cargo and Tauri metadata all say MIT); README License section links to it
+- [x] Session-specific `docs/HANDOFF_PROMPT.md` removed; stray `Delete this.txt` marker deleted; `.freebuff/` local tool state ignored
+- [x] CI runs on `master` and `main`, pull requests and manual dispatch
+- [x] Classic polish pass: tabular numerals, clarified wizard header/footer, consistent button borders, active sidebar ring, tighter Home side column, edition-aware hero hint
+- [x] Screenshot capture fixed for the splash overlay (waits for its fade-in) and the whole set re-captured with no browser errors
+- [x] [BEDROCK_PLAN.md](BEDROCK_PLAN.md): feasibility, licensing limits, architecture, milestones and test plan for a launch-only Windows Bedrock integration (not implemented)
+
 ## Next steps
 
 1. Run the manual smoke test in [SMOKE_TEST.md](SMOKE_TEST.md) on a machine with Java and network access.
 2. Add a second language file to prove the i18n structure.
-3. Implement the Bedrock edition behind the existing trait.
+3. Implement Bedrock following [BEDROCK_PLAN.md](BEDROCK_PLAN.md) when scoped.

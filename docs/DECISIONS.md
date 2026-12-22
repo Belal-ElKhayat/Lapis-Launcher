@@ -141,3 +141,15 @@ The edition picker is always visible above the steps. Java keeps its three steps
 ## D35 — In-app Horizon setup guide with recheck
 
 The setup-needed pane spells out the full one-time path for a new user: own and open Minecraft: Java Edition, install and run the Horizon launcher from playhorizon.dev, press Play once in it to prepare resources, then press Recheck in Lapis. `playhorizon.dev` joins the `open_external` allow-list so the button opens the system browser through Rust rather than a WebView link. A new `list_editions` command re-scans the edition catalog without restarting the app; the wizard's Recheck calls it and toasts whether Horizon is ready yet. The written guide is [HORIZON_SETUP.md](HORIZON_SETUP.md), linked from the README.
+
+## D36 - Public repository cleanup
+
+The repository is prepared for a public GitHub release: a root `LICENSE` file (MIT, matching `Cargo.toml`, `tauri.conf.json` and the README) was added, the session-specific `docs/HANDOFF_PROMPT.md` was removed, the stray `Delete this.txt` marker was deleted, `.freebuff/` (local tool state) is ignored, and CI now runs on `master` as well as `main` (the local branch is `master`) plus manual dispatch. Generated artifacts (`target/`, `ui/node_modules`, `ui/dist`), the local Horizon zip and `.env.*` files stay ignored; `ui/.env.mock` stays tracked so mock mode works after a clone.
+
+## D37 - Classic polish pass on the UI
+
+Small consistency fixes instead of a redesign: tabular numerals for values that change in place (playtime, progress, dates, version lists), the wizard header stacked above the edition strip with a compact back link (it previously competed with the title and the duplicate footer action), the wizard footer only rendered when there are steps, matching borders on primary/gold buttons, a subtle inset ring on the active sidebar item, tighter Home side-column spacing, and an edition-aware hero hint (Horizon instances no longer claim Java files will be downloaded). The screenshot script now waits for the splash overlay's fade-in before capturing it.
+
+## D38 - Bedrock is planned as a launch-only Windows integration
+
+[Bedrock plan](BEDROCK_PLAN.md) records the feasible scope: read-only detection of the installed Microsoft Store package, activation of the game by AUMID (no arguments, no Xbox token handling, no Store bypass), a detached launch handle instead of a child process, and a Bedrock shortcut instance with Java-only tabs hidden. Lapis never downloads, patches or redistributes Bedrock, and the `bedrock` Cargo feature stays off by default until the integration is smoke-tested. Bedrock remains a coming-soon stub in this build.

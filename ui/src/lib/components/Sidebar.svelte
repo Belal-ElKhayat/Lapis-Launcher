@@ -195,6 +195,7 @@
   .nav-item.active {
     background: var(--accent-soft);
     color: var(--text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
   }
   .nav-item.active::before {
     transform: scaleY(1);

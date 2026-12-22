@@ -797,12 +797,12 @@
       </div>
     {/if}
 
-    <footer class="wiz-foot">
-      <button type="button" class="btn btn-ghost" onclick={back}>
-        <ArrowLeft size={16} /> {step === 0 ? t.instance.back : t.common.back}
-      </button>
-      <div class="wiz-foot-right">
-        {#if steps.length > 0}
+    {#if steps.length > 0}
+      <footer class="wiz-foot">
+        <button type="button" class="btn btn-ghost" onclick={back}>
+          <ArrowLeft size={16} /> {step === 0 ? t.instance.back : t.common.back}
+        </button>
+        <div class="wiz-foot-right">
           {#if step < steps.length - 1}
             <button type="button" class="btn btn-primary btn-lg" onclick={next} disabled={!canNext}>
               {t.common.next} <ArrowRight size={17} />
@@ -818,9 +818,9 @@
               {creating ? t.wizard.creating : t.wizard.create}
             </button>
           {/if}
-        {/if}
-      </div>
-    </footer>
+        </div>
+      </footer>
+    {/if}
   </div>
 </div>
 
@@ -831,12 +831,20 @@
   }
   .wiz-head {
     display: flex;
-    align-items: center;
-    gap: 14px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     margin-bottom: 18px;
   }
+  .wiz-head > .btn {
+    margin-left: -10px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12.5px;
+    border-radius: var(--radius-xs);
+  }
   .wiz-title h1 {
-    font-size: 24px;
+    font-size: 26px;
   }
   .wiz-title p {
     font-size: 12.5px;

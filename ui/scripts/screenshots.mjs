@@ -120,12 +120,13 @@ async function open(hash, waitMs = 900) {
 
 console.log('Capturing screenshots into', outDir);
 
-// --- Splash screen (fresh document, caught before the min-splash time ends) ---
+// --- Splash screen (fresh document, captured while the overlay is fully opaque) ---
 {
   const splashPage = await context.newPage();
   await splashPage.goto(`${base}/#/home`, { waitUntil: 'domcontentloaded' });
-  await splashPage.waitForSelector('.splash', { timeout: 10000 }).catch(() => {});
-  await splashPage.waitForTimeout(450);
+  await splashPage.waitForSelector('.splash-overlay', { timeout: 10000 }).catch(() => {});
+  // `transition:fade` also fades the overlay in (about 420 ms); wait it out.
+  await splashPage.waitForTimeout(900);
   await splashPage.screenshot({ path: path.join(outDir, 'splash.png') });
   console.log('  captured splash.png');
   await splashPage.close();

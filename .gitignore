@@ -10,9 +10,13 @@ ui/.vite/
 ui/playwright-report/
 ui/test-results/
 
+# Local tool state (the workspace's own ignore file is not enough)
+.freebuff/
+
 # Tauri
 src-tauri/gen/
 src-tauri/target/
+ui/.svelte-kit/
 
 # Local config and secrets
 config.local.toml
