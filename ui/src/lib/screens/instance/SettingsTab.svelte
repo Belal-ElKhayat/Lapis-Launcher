@@ -201,7 +201,9 @@
   }
 
   const isHorizon = $derived(instance.edition === 'horizon');
+  const isBedrock = $derived(instance.edition === 'bedrock');
   const horizonInfo = $derived(app.editions.find((e) => e.id === 'horizon') ?? null);
+  const bedrockInfo = $derived(app.editions.find((e) => e.id === 'bedrock') ?? null);
   const memGb = $derived((form.memoryMb / 1024).toFixed(1));
   const presetLabels: Record<string, string> = {
     balanced: t.instance.settings.presetBalanced,
@@ -301,6 +303,22 @@
           </div>
         {/if}
         <p class="muted st-note">{t.instance.settings.horizonNote}</p>
+      </section>
+    {:else if isBedrock}
+      <!-- Bedrock Store app -->
+      <section class="card st-card">
+        <h3 class="st-title"><Sparkles size={15} /> {t.editions.bedrock}</h3>
+        <div class="kv-row">
+          <span class="muted">{t.instance.overview.edition}</span>
+          <span class="badge badge-gold">{t.editions.bedrock}</span>
+        </div>
+        {#if bedrockInfo?.version}
+          <div class="kv-row">
+            <span class="muted">{t.instance.overview.bedrockStoreVersion}</span>
+            <span class="badge">{bedrockInfo.version}</span>
+          </div>
+        {/if}
+        <p class="muted st-note">{t.instance.overview.bedrockShared}</p>
       </section>
     {:else}
     <!-- Version & loader -->
@@ -506,8 +524,8 @@
           </label>
         </div>
       {/if}
-      {#if isHorizon}
-        <p class="muted st-note">{t.instance.settings.fullscreenNote}</p>
+      {#if isHorizon || isBedrock}
+        <p class="muted st-note">{isHorizon ? t.instance.settings.fullscreenNote : t.instance.settings.bedrockFullscreenNote}</p>
       {:else}
         <div class="toggle-row">
           <div>
@@ -578,15 +596,19 @@
     <section class="card st-card">
       <h3 class="st-title"><FolderOpen size={15} /> {t.instance.settings.manageSection}</h3>
       <div class="danger-grid">
-        <button type="button" class="btn btn-secondary" onclick={onOpenFolder}>
-          <FolderOpen size={15} /> {t.instance.settings.openFolder}
-        </button>
+        {#if !isBedrock}
+          <button type="button" class="btn btn-secondary" onclick={onOpenFolder}>
+            <FolderOpen size={15} /> {t.instance.settings.openFolder}
+          </button>
+        {/if}
         <button type="button" class="btn btn-secondary" onclick={onDuplicate}>
           <Copy size={15} /> {t.instance.settings.duplicate}
         </button>
-        <button type="button" class="btn btn-secondary" onclick={onExport}>
-          <Download size={15} /> {t.instance.settings.export}
-        </button>
+        {#if !isBedrock}
+          <button type="button" class="btn btn-secondary" onclick={onExport}>
+            <Download size={15} /> {t.instance.settings.export}
+          </button>
+        {/if}
       </div>
     </section>
 

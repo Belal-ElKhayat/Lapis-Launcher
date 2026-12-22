@@ -433,6 +433,10 @@ class AppStore {
   async stop(instanceId: string) {
     const phase = this.phases[instanceId] ?? 'idle';
     if (phase !== 'running' && phase !== 'launching' && phase !== 'preparing' && phase !== 'downloading') return;
+    if (phase === 'running' && this.instances.find((i) => i.id === instanceId)?.edition === 'bedrock') {
+      toasts.info(t.play.bedrockCloseHint);
+      return;
+    }
     const launchTaskId = this.launchTask[instanceId];
     this.setPhase(instanceId, 'stopping');
     try {

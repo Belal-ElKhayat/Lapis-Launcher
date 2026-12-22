@@ -1,9 +1,10 @@
 //! Edition extension point.
 //!
 //! An *edition* is a way to run Minecraft. "java" (vanilla Java Edition with
-//! optional mod loaders) and "horizon" (Minecraft Java Edition rewritten in
-//! Rust, launched directly through the installed `horizon-client`) are
-//! implemented. Bedrock is still a stub until its backend exists.
+//! optional mod loaders), "horizon" (Minecraft Java Edition rewritten in
+//! Rust, launched directly through the installed `horizon-client`) and
+//! "bedrock" (the Windows Microsoft Store app, activated through the OS) are
+//! the known editions. Bedrock is Windows-only.
 
 use std::sync::Arc;
 
@@ -15,9 +16,10 @@ use crate::accounts::LaunchSession;
 use crate::error::{LauncherError, Result};
 use crate::events::ProgressSink;
 use crate::instances::model::Instance;
-use crate::launch::process::GameProcess;
+use crate::launch::process::{ActivatedProcess, GameHandle};
 use crate::service::Launcher;
 
+pub mod bedrock;
 pub mod horizon;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -61,7 +63,7 @@ pub trait Edition: Send + Sync {
     fn display_name(&self) -> &'static str;
     async fn list_versions(&self) -> Result<Vec<EditionVersion>>;
     async fn install(&self, instance: &Instance, progress: ProgressSink) -> Result<()>;
-    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameProcess>;
+    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameHandle>;
 }
 
 /// Java Edition: the real implementation. It delegates to the launcher
@@ -111,7 +113,7 @@ impl Edition for JavaEdition {
         Ok(())
     }
 
-    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameProcess> {
+    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameHandle> {
         let console = Arc::new(|_line: crate::launch::process::ConsoleLine| {});
         let launched = self
             .launcher
@@ -185,7 +187,7 @@ impl Edition for HorizonEdition {
         std::fs::create_dir_all(&install.game_home)?;
         Ok(())
     }
-    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameProcess> {
+    async fn launch(&self, instance: &Instance, session: LaunchSession) -> Result<GameHandle> {
         let console = Arc::new(|_line: crate::launch::process::ConsoleLine| {});
         let launched = self
             .launcher
@@ -217,13 +219,30 @@ impl Edition for BedrockEdition {
         "Minecraft: Bedrock Edition"
     }
     async fn list_versions(&self) -> Result<Vec<EditionVersion>> {
-        Err(not_implemented("bedrock"))
+        let install = bedrock::detect().ok_or_else(bedrock::not_installed_error)?;
+        Ok(vec![EditionVersion {
+            id: install.version.clone().unwrap_or_else(|| "bedrock".into()),
+            name: install
+                .version
+                .clone()
+                .unwrap_or_else(|| "Minecraft: Bedrock Edition".into()),
+            kind: "ready".into(),
+            released_at: None,
+        }])
     }
     async fn install(&self, _instance: &Instance, _progress: ProgressSink) -> Result<()> {
-        Err(not_implemented("bedrock"))
+        bedrock::detect()
+            .map(|_| ())
+            .ok_or_else(bedrock::not_installed_error)
     }
-    async fn launch(&self, _instance: &Instance, _session: LaunchSession) -> Result<GameProcess> {
-        Err(not_implemented("bedrock"))
+    async fn launch(&self, _instance: &Instance, _session: LaunchSession) -> Result<GameHandle> {
+        let install = bedrock::detect().ok_or_else(bedrock::not_installed_error)?;
+        let pid = bedrock::activate(&install)?;
+        Ok(GameHandle::Activated(ActivatedProcess {
+            pid: Some(pid),
+            command_preview: format!("Activate {}", install.aumid),
+            started: std::time::Instant::now(),
+        }))
     }
 }
 
@@ -335,14 +354,50 @@ fn horizon_status() -> EditionStatus {
 }
 
 fn bedrock_status() -> EditionStatus {
+    let supported = cfg!(all(windows, feature = "bedrock"));
+    if supported {
+        if let Some(install) = bedrock::detect() {
+            return EditionStatus {
+                id: "bedrock".into(),
+                display_name: "Minecraft: Bedrock Edition".into(),
+                experimental: true,
+                available: true,
+                implemented: true,
+                state: "ready".into(),
+                detail: Some(match &install.version {
+                    Some(version) => {
+                        format!("Minecraft: Bedrock Edition {version} from the Microsoft Store")
+                    }
+                    None => "Minecraft: Bedrock Edition from the Microsoft Store".into(),
+                }),
+                version: install.version,
+                mc_version: None,
+                game_path: None,
+                resources_path: None,
+                game_home: None,
+            };
+        }
+    }
     EditionStatus {
         id: "bedrock".into(),
         display_name: "Minecraft: Bedrock Edition".into(),
         experimental: true,
         available: false,
-        implemented: false,
-        state: "coming-soon".into(),
-        detail: None,
+        implemented: supported,
+        state: if supported {
+            "not-installed"
+        } else {
+            "coming-soon"
+        }
+        .into(),
+        detail: Some(if !cfg!(windows) {
+            "Bedrock Edition runs only on Windows.".into()
+        } else if !cfg!(feature = "bedrock") {
+            "This build was compiled without Bedrock support.".into()
+        } else {
+            "Install Minecraft: Bedrock Edition from the Microsoft Store (or the Xbox app), then press Recheck."
+                .into()
+        }),
         version: None,
         mc_version: None,
         game_path: None,
@@ -361,6 +416,8 @@ pub fn ensure_implemented(edition_id: &str) -> Result<()> {
     match edition_id {
         "java" => Ok(()),
         "horizon" if cfg!(feature = "horizon") => Ok(()),
+        "bedrock" if cfg!(all(windows, feature = "bedrock")) => Ok(()),
+        "bedrock" if !cfg!(windows) => Err(bedrock::unsupported_error()),
         "horizon" | "bedrock" => Err(not_implemented(edition_id)),
         other => Err(LauncherError::InvalidInput(format!(
             "Unknown edition: {other}"
@@ -402,13 +459,18 @@ mod tests {
         }
 
         let bedrock = catalog.iter().find(|e| e.id == "bedrock").unwrap();
-        assert!(!bedrock.implemented);
-        assert!(!bedrock.available);
-        assert_eq!(bedrock.state, "coming-soon");
+        assert_eq!(bedrock.implemented, cfg!(all(windows, feature = "bedrock")));
+        if cfg!(all(windows, feature = "bedrock")) {
+            assert!(matches!(bedrock.state.as_str(), "ready" | "not-installed"));
+            assert_eq!(bedrock.available, bedrock.state == "ready");
+        } else {
+            assert!(!bedrock.available);
+            assert_eq!(bedrock.state, "coming-soon");
+        }
     }
 
     #[test]
-    fn java_is_supported_and_bedrock_is_not_yet() {
+    fn java_is_supported_and_bedrock_follows_platform() {
         assert!(ensure_implemented("java").is_ok());
         if cfg!(feature = "horizon") {
             assert!(ensure_implemented("horizon").is_ok());
@@ -416,8 +478,12 @@ mod tests {
             let err = ensure_implemented("horizon").unwrap_err();
             assert!(err.to_string().contains("not included"));
         }
-        let err = ensure_implemented("bedrock").unwrap_err();
-        assert!(err.to_string().contains("coming soon"));
+        let bedrock = ensure_implemented("bedrock");
+        if cfg!(all(windows, feature = "bedrock")) {
+            assert!(bedrock.is_ok());
+        } else {
+            assert!(bedrock.is_err());
+        }
         let err = ensure_implemented("nope").unwrap_err();
         assert!(err.to_string().contains("Unknown edition"));
     }

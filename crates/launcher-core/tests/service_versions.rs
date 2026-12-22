@@ -174,8 +174,14 @@ fn edition_catalog_and_ms_config() {
     ));
     assert_eq!(horizon.available, horizon.state == "ready");
     let bedrock = catalog.iter().find(|e| e.id == "bedrock").unwrap();
-    assert!(!bedrock.available);
-    assert_eq!(bedrock.state, "coming-soon");
+    if cfg!(all(windows, feature = "bedrock")) {
+        assert!(bedrock.implemented);
+        assert!(matches!(bedrock.state.as_str(), "ready" | "not-installed"));
+        assert_eq!(bedrock.available, bedrock.state == "ready");
+    } else {
+        assert!(!bedrock.available);
+        assert_eq!(bedrock.state, "coming-soon");
+    }
     // Without LAPIS_MS_CLIENT_ID the client id is missing.
     if std::env::var("LAPIS_MS_CLIENT_ID").is_err() {
         assert!(!launcher.ms_client_configured());

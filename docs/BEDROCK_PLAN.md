@@ -1,10 +1,13 @@
 # Bedrock Edition implementation plan
 
-Status: **planned, not implemented**. Bedrock remains the `implemented=false`,
-`state="coming-soon"` entry in the edition catalog, and the wizard shows the
-coming-soon pane (`docs/screenshots/create-bedrock.png`). This document records
-what is realistically possible, what must not be built, and how the work would
-fit the current architecture if it is scheduled.
+Status: **implemented as a launch-only integration (Windows)**. Bedrock is detected from the
+per-user Microsoft Store package registry and started through the Windows application
+activation manager. Lapis cannot install, download, patch or authenticate Bedrock; see the
+limits below. The UI shows a Bedrock shortcut wizard when the Store app is installed, and a
+setup pane with a Microsoft Store link otherwise. Non-Windows builds show it as unavailable.
+
+This document records the design, the hard limits, and what remains to be verified. The
+implementation lives in `crates/launcher-core/src/editions/bedrock/`.
 
 ## Executive summary
 

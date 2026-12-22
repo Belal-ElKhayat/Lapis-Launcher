@@ -28,7 +28,9 @@ use crate::launch::args::{
 use crate::launch::classpath::build_classpath;
 use crate::launch::crash::{self, latest_crash_report, latest_log, CrashAnalysis};
 use crate::launch::natives::{extract_natives, NativeJar};
-use crate::launch::process::{spawn_game, spawn_program, ConsoleSink, GameProcess};
+use crate::launch::process::{
+    spawn_game, spawn_program, ActivatedProcess, ConsoleSink, GameHandle,
+};
 use crate::loaders::{self, LoaderVersionInfo};
 use crate::modrinth::client::{ModrinthClient, SearchQuery};
 use crate::modrinth::install::{
@@ -103,11 +105,14 @@ pub enum InstallReport {
     Horizon {
         install: editions::horizon::HorizonInstall,
     },
+    Bedrock {
+        install: editions::bedrock::BedrockInstall,
+    },
 }
 
 pub struct LaunchedGame {
     pub instance_id: String,
-    pub process: GameProcess,
+    pub process: GameHandle,
     /// Temporary natives folder to clean up when the game exits. Horizon
     /// launches directly and needs none.
     pub natives_dir: Option<PathBuf>,
@@ -714,6 +719,18 @@ impl Launcher {
         cancel: CancellationToken,
     ) -> Result<InstallReport> {
         let mut instance = self.instances.get(instance_id)?;
+        if instance.edition == "bedrock" {
+            editions::ensure_implemented("bedrock")?;
+            let install =
+                editions::bedrock::detect().ok_or_else(editions::bedrock::not_installed_error)?;
+            self.emit_stage(
+                &progress,
+                task_id,
+                "prepare",
+                "Minecraft: Bedrock Edition is installed",
+            );
+            return Ok(InstallReport::Bedrock { install });
+        }
         if instance.edition == "horizon" {
             editions::ensure_implemented("horizon")?;
             let install =
@@ -816,6 +833,11 @@ impl Launcher {
         cancel: CancellationToken,
     ) -> Result<LaunchedGame> {
         let instance = self.instances.get(instance_id)?;
+        if instance.edition == "bedrock" {
+            return self
+                .launch_bedrock(instance_id, progress, task_id, cancel)
+                .await;
+        }
         if instance.edition == "horizon" {
             return self
                 .launch_horizon(
@@ -936,7 +958,7 @@ impl Launcher {
         let _ = self.instances.touch_last_played(instance_id);
         Ok(LaunchedGame {
             instance_id: instance.id.clone(),
-            process,
+            process: process.into(),
             natives_dir: Some(natives_dir),
             started: Instant::now(),
         })
@@ -1023,7 +1045,53 @@ impl Launcher {
         let _ = self.instances.touch_last_played(instance_id);
         Ok(LaunchedGame {
             instance_id: instance.id.clone(),
-            process,
+            process: process.into(),
+            natives_dir: None,
+            started: Instant::now(),
+        })
+    }
+
+    /// Bedrock: activate the installed Microsoft Store app.
+    ///
+    /// The game is a sandboxed package, so Lapis passes no arguments, tokens
+    /// or files. Windows reports the process id, which we watch for exit.
+    #[allow(clippy::too_many_arguments)]
+    async fn launch_bedrock(
+        &self,
+        instance_id: &str,
+        progress: ProgressSink,
+        task_id: &str,
+        cancel: CancellationToken,
+    ) -> Result<LaunchedGame> {
+        editions::ensure_implemented("bedrock")?;
+        if cancel.is_cancelled() {
+            return Err(LauncherError::Cancelled);
+        }
+        let install =
+            editions::bedrock::detect().ok_or_else(editions::bedrock::not_installed_error)?;
+        self.emit_stage(
+            &progress,
+            task_id,
+            "launch",
+            "Starting Minecraft: Bedrock Edition",
+        );
+        let pid = editions::bedrock::activate(&install)?;
+        let instance = self.instances.get(instance_id)?;
+        tracing::info!(
+            target: "lapis::launch",
+            instance = %instance.id,
+            pid,
+            package = %install.aumid,
+            "activated Bedrock Store app"
+        );
+        let _ = self.instances.touch_last_played(instance_id);
+        Ok(LaunchedGame {
+            instance_id: instance.id.clone(),
+            process: GameHandle::Activated(ActivatedProcess {
+                pid: Some(pid),
+                command_preview: format!("Activate {}", install.aumid),
+                started: Instant::now(),
+            }),
             natives_dir: None,
             started: Instant::now(),
         })
@@ -1046,18 +1114,22 @@ impl Launcher {
     /// Wait for the game to exit, analyse a crash, record play time and clean
     /// up the temporary natives folder.
     pub async fn wait_for_game(&self, mut game: LaunchedGame) -> GameExit {
-        let status = game.process.wait().await;
-        let exit_code = match &status {
-            Ok(s) => s.code(),
-            Err(e) => {
-                tracing::warn!(error = %e, "failed to wait for game process");
-                None
-            }
-        };
+        let activated = game.process.is_activated();
+        let exit_code = game.process.wait().await.unwrap_or(None);
         let output = game.process.output_text();
-        let analysis = crash::analyze(exit_code, &output);
-        let crashed = exit_code != Some(0);
-        let ran_secs = game.process.started.elapsed().as_secs();
+        let analysis = if activated {
+            None
+        } else {
+            crash::analyze(exit_code, &output)
+        };
+        // Store-app exit codes are less meaningful; only a real non-zero code
+        // counts as a crash there.
+        let crashed = if activated {
+            exit_code.is_some_and(|code| code != 0)
+        } else {
+            exit_code != Some(0)
+        };
+        let ran_secs = game.process.started().elapsed().as_secs();
         let game_dir = self
             .instances
             .get(&game.instance_id)
@@ -1100,6 +1172,11 @@ impl Launcher {
             let install =
                 editions::horizon::detect().ok_or_else(editions::horizon::not_ready_error)?;
             install.mc_version
+        } else if edition == "bedrock" {
+            editions::bedrock::detect()
+                .ok_or_else(editions::bedrock::not_installed_error)?
+                .version
+                .unwrap_or_else(|| "Bedrock".to_string())
         } else {
             if req.mc_version.trim().is_empty() {
                 return Err(LauncherError::InvalidInput(
@@ -1116,8 +1193,8 @@ impl Launcher {
         let settings = self.settings().unwrap_or_default();
         let mut instance = Instance::new(name, &mc_version);
         instance.edition = edition.clone();
-        if edition == "horizon" {
-            // Horizon does not use Java mod loaders.
+        if edition == "horizon" || edition == "bedrock" {
+            // Store/Horizon editions do not use Java mod loaders.
             instance.loader = LoaderKind::Vanilla;
             instance.loader_version = None;
         } else {

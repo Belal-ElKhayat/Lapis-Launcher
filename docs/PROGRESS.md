@@ -97,6 +97,16 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 - [x] Verified on the local machine: detected prepared Horizon v0.2.97 (Minecraft 26.3) and launched `horizon-client.exe` directly through `Launcher::launch_with_session` for 6 seconds; the game rendered its first frame and stayed alive, with no Horizon launcher process started
 - [ ] Horizon fullscreen flag, per-instance Horizon isolation and Horizon mod management are not implemented (see [HORIZON_PLAN.md](HORIZON_PLAN.md))
 
+## Bedrock edition (2026-12-22)
+
+- [x] Read-only detection of the Microsoft Store package from the per-user package registry (`Microsoft.MinecraftUWP_8wekyb3d8bbwe`, preview fallback); WinRT `PackageManager` was tried first but is access-denied for unpackaged desktop apps
+- [x] Activation by AUMID through `IApplicationActivationManager`; the game keeps its own Xbox account, worlds and data folder and receives no arguments, tokens or files
+- [x] `GameHandle` launch abstraction (child process vs OS-activated process) with a process watcher that emits `game-exit`
+- [x] Bedrock wizard (details when installed, setup pane with Microsoft Store link and Recheck otherwise), Bedrock instance page limited to Overview and Settings, Java-only controls hidden
+- [x] Deliberately no kill action for a running Bedrock game; Lapis never registers the Store process as killable
+- [x] Verified on the local machine: package `1.26.7101.0` detected (`detects_installed_bedrock_on_this_machine`, ignored by default); activation not exercised in-app
+- [ ] Real activation and process-exit watcher not verified end-to-end in the desktop app yet
+
 ## Public release preparation (2026-12-22)
 
 - [x] Root MIT `LICENSE` added (README, Cargo and Tauri metadata all say MIT); README License section links to it
@@ -110,4 +120,4 @@ What was **not** exercised on this machine: a real Minecraft download and launch
 
 1. Run the manual smoke test in [SMOKE_TEST.md](SMOKE_TEST.md) on a machine with Java and network access.
 2. Add a second language file to prove the i18n structure.
-3. Implement Bedrock following [BEDROCK_PLAN.md](BEDROCK_PLAN.md) when scoped.
+3. Verify the Bedrock activation flow in the desktop app on Windows (start a Bedrock shortcut, confirm the running state clears when the game closes).

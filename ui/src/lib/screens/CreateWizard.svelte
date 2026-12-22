@@ -111,7 +111,9 @@
   }
   const selectedEditionInfo = $derived(editionOptions.find((e) => e.id === edition) ?? null);
   const isJava = $derived(edition === 'java');
+  const isBedrock = $derived(edition === 'bedrock');
   const horizonReady = $derived(edition === 'horizon' && selectedEditionInfo?.state === 'ready');
+  const bedrockReady = $derived(edition === 'bedrock' && selectedEditionInfo?.state === 'ready');
   const horizonComingSoon = $derived(
     edition === 'horizon' &&
       (!selectedEditionInfo || !selectedEditionInfo.implemented || selectedEditionInfo.state === 'coming-soon')
@@ -234,10 +236,12 @@
   const defaultName = $derived(
     edition === 'horizon'
       ? fmt(t.wizard.nameDefaultHorizon, { version: selectedEditionInfo?.version ?? '' }).trim()
-      : fmt(t.wizard.nameDefault, {
-          loader: loader === 'vanilla' ? 'Minecraft' : loaderLabel(loader),
-          version: selectedVersion ?? '',
-        })
+      : edition === 'bedrock'
+        ? fmt(t.wizard.nameDefaultBedrock, { version: selectedEditionInfo?.version ?? '' }).trim()
+        : fmt(t.wizard.nameDefault, {
+            loader: loader === 'vanilla' ? 'Minecraft' : loaderLabel(loader),
+            version: selectedVersion ?? '',
+          })
   );
 
   $effect(() => {
@@ -272,7 +276,7 @@
   const steps = $derived(
     isJava
       ? [t.wizard.steps.version, t.wizard.steps.loader, t.wizard.steps.details]
-      : horizonReady
+      : horizonReady || bedrockReady
         ? [t.wizard.steps.details]
         : []
   );
@@ -286,7 +290,7 @@
   function next() {
     if (steps.length === 0 || !canNext) return;
     if (step < steps.length - 1) step += 1;
-    else if (isJava || horizonReady) void create();
+    else if (isJava || horizonReady || bedrockReady) void create();
   }
 
   function back() {
@@ -296,10 +300,12 @@
 
   async function create() {
     if (creating) return;
-    const mcVersion = isJava ? selectedVersion : selectedEditionInfo?.mcVersion;
+    const mcVersion = isJava
+      ? selectedVersion
+      : (selectedEditionInfo?.mcVersion ?? selectedEditionInfo?.version ?? 'Bedrock');
     if (!mcVersion) return;
     if (isJava && !loaderReady) return;
-    if (!isJava && !horizonReady) return;
+    if (!isJava && !horizonReady && !bedrockReady) return;
     creating = true;
     try {
       const inst = await createInstance({
@@ -350,6 +356,32 @@
       }
     } catch (e) {
       toasts.error(t.editions.setupRecheckFailed, errorMessage(e), errorDetails(e));
+    } finally {
+      rechecking = false;
+    }
+  }
+
+  async function openBedrockStore() {
+    try {
+      await openExternal('https://apps.microsoft.com/detail/9NBLGGH2JHXJ');
+    } catch (e) {
+      toasts.error(t.editions.bedrockStoreFailed, errorMessage(e), errorDetails(e));
+    }
+  }
+
+  async function recheckBedrock() {
+    if (rechecking) return;
+    rechecking = true;
+    try {
+      await app.refreshEditions();
+      const info = app.editions.find((e) => e.id === 'bedrock');
+      if (info?.state === 'ready') {
+        toasts.success(t.editions.bedrockRecheckReady, info.detail ?? undefined);
+      } else {
+        toasts.info(t.editions.bedrockRecheckNotYet, t.editions.bedrockRecheckNotYetDetail);
+      }
+    } catch (e) {
+      toasts.error(t.editions.bedrockRecheckFailed, errorMessage(e), errorDetails(e));
     } finally {
       rechecking = false;
     }
@@ -598,11 +630,17 @@
           {/if}
         </div>
       </div>
-    {:else if (isJava && step === 2) || horizonReady}
+    {:else if (isJava && step === 2) || horizonReady || bedrockReady}
       <div class="step-pane fade-in">
         <div class="pane-head">
           <h2>{t.wizard.detailsTitle}</h2>
-          <p class="muted">{isJava ? t.wizard.detailsText : t.wizard.horizonDetailsText}</p>
+          <p class="muted">
+            {isJava
+              ? t.wizard.detailsText
+              : horizonReady
+                ? t.wizard.horizonDetailsText
+                : t.wizard.bedrockDetailsText}
+          </p>
         </div>
         <div class="details-layout">
           <div class="card form-card">
@@ -628,6 +666,16 @@
                   </p>
                 {/if}
                 <p class="muted hbox-note">{t.editions.horizonDirect}</p>
+              </div>
+            {:else if bedrockReady && selectedEditionInfo}
+              <div class="horizon-box">
+                <p class="hbox-title">
+                  <Sparkles size={15} />
+                  {selectedEditionInfo.version
+                    ? fmt(t.editions.bedrockDetected, { version: selectedEditionInfo.version })
+                    : t.editions.bedrockDetectedNoVersion}
+                </p>
+                <p class="muted hbox-note">{t.editions.bedrockDirect}</p>
               </div>
             {/if}
             <label class="field">
@@ -735,23 +783,33 @@
                   <span class="muted">{t.wizard.summary}</span>
                   <span>{fmt(t.wizard.summarySize, { size: estimateSize(selectedVersion, loader) })}</span>
                 </li>
-              {:else}
+              {:else if horizonReady}
                 <li><span class="muted">{t.wizard.summaryEdition}</span><span>{t.editions.horizon}</span></li>
                 <li><span class="muted">{t.instance.overview.version}</span><span>Minecraft {selectedEditionInfo?.mcVersion}</span></li>
                 <li><span class="muted">{t.wizard.horizonInstall}</span><span>{selectedEditionInfo?.version}</span></li>
                 <li><span class="muted">{t.wizard.summary}</span><span>{t.wizard.summaryHorizonSize}</span></li>
+              {:else}
+                <li><span class="muted">{t.wizard.summaryEdition}</span><span>{t.editions.bedrock}</span></li>
+                <li><span class="muted">{t.instance.overview.version}</span><span>{selectedEditionInfo?.version ?? 'Microsoft Store'}</span></li>
+                <li><span class="muted">{t.wizard.summary}</span><span>{t.wizard.summaryBedrockSize}</span></li>
               {/if}
             </ul>
-            <p class="muted sum-note">{isJava ? t.wizard.summaryInstall : t.wizard.summaryHorizonInstall}</p>
+            <p class="muted sum-note">
+              {isJava
+                ? t.wizard.summaryInstall
+                : horizonReady
+                  ? t.wizard.summaryHorizonInstall
+                  : t.wizard.summaryBedrockInstall}
+            </p>
           </aside>
         </div>
       </div>
-    {:else if horizonComingSoon || edition === 'bedrock'}
+    {:else if horizonComingSoon}
       <div class="step-pane fade-in">
         <div class="pane-head">
           <h2>
             {fmt(t.editions.comingSoonTitle, {
-              name: selectedEditionInfo ? editionName(selectedEditionInfo) : t.editions.bedrock,
+              name: selectedEditionInfo ? editionName(selectedEditionInfo) : t.editions.horizon,
             })}
           </h2>
           <p class="muted">
@@ -760,12 +818,38 @@
         </div>
         <div class="card edition-soon">
           <div class="soon-glyph" aria-hidden="true">
-            {selectedEditionInfo ? editionGlyph(selectedEditionInfo) : '🧱'}
+            {selectedEditionInfo ? editionGlyph(selectedEditionInfo) : '⚡'}
           </div>
           <p class="muted soon-text">{t.editions.comingSoonText}</p>
           <button type="button" class="btn btn-secondary" onclick={() => selectEdition('java')}>
             {t.editions.backToJava}
           </button>
+        </div>
+      </div>
+    {:else if isBedrock}
+      <div class="step-pane fade-in">
+        <div class="pane-head">
+          <h2>{t.editions.bedrockSetupTitle}</h2>
+          <p class="muted">{selectedEditionInfo?.detail ?? t.editions.bedrockSetupIntro}</p>
+        </div>
+        <div class="card edition-soon">
+          <div class="soon-glyph" aria-hidden="true">{editionGlyph(selectedEditionInfo ?? FALLBACK_EDITIONS[2])}</div>
+          <p class="soon-text">{t.editions.bedrockSetupIntro}</p>
+          <div class="setup-actions">
+            {#if selectedEditionInfo?.implemented}
+              <button type="button" class="btn btn-secondary" onclick={openBedrockStore}>
+                <ExternalLink size={16} /> {t.editions.bedrockOpenStore}
+              </button>
+              <button type="button" class="btn btn-primary" onclick={recheckBedrock} disabled={rechecking}>
+                <RefreshCw size={16} class={rechecking ? 'spin' : ''} />
+                {rechecking ? t.editions.setupRechecking : t.editions.setupRecheck}
+              </button>
+            {/if}
+            <button type="button" class="btn btn-secondary" onclick={() => selectEdition('java')}>
+              {t.editions.backToJava}
+            </button>
+          </div>
+          <p class="muted setup-note">{t.editions.bedrockSetupNote}</p>
         </div>
       </div>
     {:else}

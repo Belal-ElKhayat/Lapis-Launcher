@@ -2,7 +2,7 @@
 
 Status: **implemented** (2026-12-22). Lapis detects the user's prepared Horizon
 install and starts `horizon-client` directly, without opening the Horizon launcher.
-Bedrock remains a genuine "coming soon" state in the edition picker.
+Bedrock has its own launch-only Windows integration; see [BEDROCK_PLAN.md](BEDROCK_PLAN.md).
 
 ## What Horizon is
 

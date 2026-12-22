@@ -153,13 +153,16 @@ await shot('instance-console');
 await open('/instance/inst-fabulous?tab=settings');
 await shot('instance-settings');
 
+await open('/instance/inst-bedrock?tab=overview');
+await shot('instance-bedrock');
+
 await open('/create', 1400);
 await shot('create');
 // Horizon is detected and ready: the wizard goes straight to its details step.
 await page.locator('.edition-card', { hasText: 'Horizon' }).click();
 await page.waitForTimeout(500);
 await shot('create-horizon');
-// Bedrock is still genuinely unavailable and must show the coming-soon state.
+// Bedrock is installed in the mock backend: the wizard shows its details step.
 await page.locator('.edition-card', { hasText: 'Bedrock' }).click();
 await page.waitForTimeout(500);
 await shot('create-bedrock');

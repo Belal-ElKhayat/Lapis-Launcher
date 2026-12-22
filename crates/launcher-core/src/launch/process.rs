@@ -81,6 +81,94 @@ fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// A game the OS started for us (Bedrock Store app). There is no child process
+/// handle: Windows activates the package and reports a process id.
+pub struct ActivatedProcess {
+    pub pid: Option<u32>,
+    /// What was started, safe to show in logs and the UI.
+    pub command_preview: String,
+    pub started: Instant,
+}
+
+/// A running game, whether spawned by Lapis or activated through the OS.
+pub enum GameHandle {
+    Child(Box<GameProcess>),
+    Activated(ActivatedProcess),
+}
+
+impl From<GameProcess> for GameHandle {
+    fn from(process: GameProcess) -> Self {
+        GameHandle::Child(Box::new(process))
+    }
+}
+
+impl GameHandle {
+    pub fn id(&self) -> Option<u32> {
+        match self {
+            GameHandle::Child(p) => p.id(),
+            GameHandle::Activated(p) => p.pid,
+        }
+    }
+
+    pub fn started(&self) -> Instant {
+        match self {
+            GameHandle::Child(p) => p.started,
+            GameHandle::Activated(p) => p.started,
+        }
+    }
+
+    pub fn command_preview(&self) -> &str {
+        match self {
+            GameHandle::Child(p) => &p.command_preview,
+            GameHandle::Activated(p) => &p.command_preview,
+        }
+    }
+
+    pub fn is_activated(&self) -> bool {
+        matches!(self, GameHandle::Activated(_))
+    }
+
+    /// Recent output; activated games have no console pipe.
+    pub fn output_text(&self) -> String {
+        match self {
+            GameHandle::Child(p) => p.output_text(),
+            GameHandle::Activated(_) => String::new(),
+        }
+    }
+
+    /// Wait for the game to exit and return its exit code when known.
+    pub async fn wait(&mut self) -> Result<Option<i32>> {
+        match self {
+            GameHandle::Child(p) => {
+                let status = p.wait().await?;
+                Ok(status.code())
+            }
+            GameHandle::Activated(p) => {
+                let Some(pid) = p.pid else { return Ok(None) };
+                Ok(crate::editions::bedrock::wait_for_exit(pid).await)
+            }
+        }
+    }
+
+    /// Non-blocking poll for exit.
+    pub async fn try_wait(&mut self) -> Result<Option<i32>> {
+        match self {
+            GameHandle::Child(p) => Ok(p.try_wait().await?.and_then(|s| s.code())),
+            // The activation watcher is a single wait; nothing to poll cheaply.
+            GameHandle::Activated(_) => Ok(None),
+        }
+    }
+
+    /// Stop the game. Activated Store apps are deliberately left alone: killing
+    /// a sandboxed game risks losing a world, so the user closes it instead.
+    pub async fn kill(&mut self) -> Result<()> {
+        match self {
+            GameHandle::Child(p) => p.kill().await,
+            GameHandle::Activated(_) => Ok(()),
+        }
+    }
+}
+
 fn spawn_reader<R: AsyncRead + Unpin + Send + 'static>(
     reader: R,
     stream: &'static str,

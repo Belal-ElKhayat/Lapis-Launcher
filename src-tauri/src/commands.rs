@@ -660,6 +660,7 @@ pub async fn launch_instance(
 ) -> CmdResult<String> {
     let launcher = state.launcher()?;
     let instance = launcher.instances.get(&instance_id)?;
+    let is_bedrock = instance.edition == "bedrock";
     // Refuse to start a second copy of the same instance.
     if state.games.lock().unwrap().contains_key(&instance_id) {
         return Err(LauncherError::InvalidInput(format!(
@@ -708,9 +709,13 @@ pub async fn launch_instance(
                 )
                 .await?;
             let pid = game.process.id();
-            state.tasks.set_pid(&task_id2, pid);
-            if let Some(pid) = pid {
-                state.games.lock().unwrap().insert(instance_id.clone(), pid);
+            // Bedrock is a Store app: never register it as killable. The user
+            // closes the game itself so a world cannot be lost.
+            if !is_bedrock {
+                state.tasks.set_pid(&task_id2, pid);
+                if let Some(pid) = pid {
+                    state.games.lock().unwrap().insert(instance_id.clone(), pid);
+                }
             }
             if let Some(info) = state.tasks.snapshot(&task_id2) {
                 emit_task(&app2, &info);
@@ -768,6 +773,12 @@ pub async fn cancel_task(state: State<'_, AppState>, task_id: String) -> CmdResu
 
 #[tauri::command]
 pub async fn kill_game(state: State<'_, AppState>, instance_id: String) -> CmdResult<()> {
+    let launcher = state.launcher()?;
+    if launcher.instances.get(&instance_id)?.edition == "bedrock" {
+        return Err(LauncherError::InvalidInput(
+            "Close Minecraft: Bedrock Edition from the game window.".into(),
+        ));
+    }
     let pid = state.games.lock().unwrap().get(&instance_id).copied();
     if let Some(pid) = pid {
         kill_pid(pid);

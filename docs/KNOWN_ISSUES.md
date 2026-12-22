@@ -10,7 +10,9 @@
 
 4. **English only.** The i18n module is in place, but only `en.ts` exists.
 
-5. **Horizon requires the user's own prepared install.** Lapis does not download or install Horizon; it detects `horizon-client` under the Horizon launcher's `versions/<tag>` folder and needs the resources marker produced by Horizon's one-time preparation. If that is missing the wizard shows setup instructions. Horizon instances currently share one Horizon game home (no per-instance isolation), fullscreen stays in Horizon's own options, Realms quick play is not supported, and Horizon's native mod format is not managed by Lapis. Bedrock Edition remains a coming-soon stub; see [BEDROCK_PLAN.md](BEDROCK_PLAN.md) for the planned scope.
+5. **Horizon requires the user's own prepared install.** Lapis does not download or install Horizon; it detects `horizon-client` under the Horizon launcher's `versions/<tag>` folder and needs the resources marker produced by Horizon's one-time preparation. If that is missing the wizard shows setup instructions. Horizon instances currently share one Horizon game home (no per-instance isolation), fullscreen stays in Horizon's own options, Realms quick play is not supported, and Horizon's native mod format is not managed by Lapis.
+
+6. **Bedrock is launch-only and Windows-only.** Lapis does not install, download or sign in to Bedrock. It detects the installed Microsoft Store package and activates it; the game keeps its own Xbox account, worlds and data folder, so Bedrock shortcuts are not isolated and have no quick play, mod or log management. Stopping a running Bedrock game from Lapis is deliberately disabled (close it in the game to avoid losing a world). See [BEDROCK_PLAN.md](BEDROCK_PLAN.md).
 
 6. **Edit fields for some instance settings save on blur or Enter.** Clicking away is needed before the value is persisted in a few places (About box, group, tags).
 

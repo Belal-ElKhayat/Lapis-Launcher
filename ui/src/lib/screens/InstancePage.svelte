@@ -53,6 +53,7 @@
 
   const instance = $derived(app.instances.find((i) => i.id === id));
   const isHorizon = $derived(instance?.edition === 'horizon');
+  const isBedrock = $derived(instance?.edition === 'bedrock');
   const accent = $derived(instance ? accentFor(instance) : '#3d6bff');
   const validTabs = ['overview', 'mods', 'resourcepacks', 'worlds', 'screenshots', 'logs', 'settings'];
   let activeTab = $state('overview');
@@ -87,7 +88,12 @@
   });
 
   const tabs = $derived<TabItem[]>(
-    instance && instance.loader !== 'vanilla' && !isHorizon
+    instance && isBedrock
+      ? [
+          { id: 'overview', label: t.instance.tabs.overview, icon: LayoutDashboard },
+          { id: 'settings', label: t.instance.tabs.settings, icon: Settings2 },
+        ]
+      : instance && instance.loader !== 'vanilla' && !isHorizon
       ? [
           { id: 'overview', label: t.instance.tabs.overview, icon: LayoutDashboard },
           { id: 'mods', label: t.instance.tabs.mods, icon: Package, count: modsCount },
@@ -224,15 +230,17 @@
             >
               <Star size={16} fill={instance.favorite ? 'currentColor' : 'none'} />
             </button>
-            <button
-              type="button"
-              class="tool-chip"
-              onclick={openFolder}
-              title={t.common.openFolder}
-              aria-label={t.common.openFolder}
-            >
-              <FolderOpen size={16} />
-            </button>
+            {#if !isBedrock}
+              <button
+                type="button"
+                class="tool-chip"
+                onclick={openFolder}
+                title={t.common.openFolder}
+                aria-label={t.common.openFolder}
+              >
+                <FolderOpen size={16} />
+              </button>
+            {/if}
             <button
               type="button"
               class="tool-chip"
@@ -242,16 +250,18 @@
             >
               <Copy size={16} />
             </button>
-            <button
-              type="button"
-              class="tool-chip"
-              onclick={doExport}
-              disabled={exportBusy}
-              title={t.instance.settings.export}
-              aria-label={t.instance.settings.export}
-            >
-              {#if exportBusy}<Loader2 size={16} class="spin" />{:else}<Download size={16} />{/if}
-            </button>
+            {#if !isBedrock}
+              <button
+                type="button"
+                class="tool-chip"
+                onclick={doExport}
+                disabled={exportBusy}
+                title={t.instance.settings.export}
+                aria-label={t.instance.settings.export}
+              >
+                {#if exportBusy}<Loader2 size={16} class="spin" />{:else}<Download size={16} />{/if}
+              </button>
+            {/if}
             <button
               type="button"
               class="tool-chip danger"
@@ -270,8 +280,8 @@
             <div class="inst-badges">
               <span class="glass-badge">{instanceKindLabel(instance)}</span>
               <span class="glass-badge">Minecraft {instance.mcVersion}</span>
-              {#if isHorizon}<span class="glass-badge">{t.editions.experimental}</span>{/if}
-              {#if !isHorizon && instance.loaderVersion}<span class="glass-badge">{instance.loaderVersion}</span>{/if}
+              {#if isHorizon || isBedrock}<span class="glass-badge">{t.editions.experimental}</span>{/if}
+              {#if !isHorizon && !isBedrock && instance.loaderVersion}<span class="glass-badge">{instance.loaderVersion}</span>{/if}
               {#if instance.group}<span class="glass-badge">{instance.group}</span>{/if}
             </div>
           </div>
@@ -327,6 +337,9 @@
 <Modal bind:open={deleteOpen} title={fmt(t.instance.settings.deleteTitle, { name: instance?.name ?? '' })} size="sm">
   {#snippet children()}
     <p class="text-2 delete-text">{t.instance.settings.deleteText}</p>
+    {#if isBedrock}
+      <p class="text-2 delete-text">{t.instance.settings.deleteBedrockText}</p>
+    {/if}
   {/snippet}
   {#snippet footer()}
     <button type="button" class="btn btn-secondary" onclick={() => (deleteOpen = false)}>{t.common.cancel}</button>

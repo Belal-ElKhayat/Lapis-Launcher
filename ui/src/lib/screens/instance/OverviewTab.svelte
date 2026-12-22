@@ -48,6 +48,10 @@
 
   $effect(() => {
     const iid = instance.id;
+    if (isBedrock) {
+      worlds = [];
+      return;
+    }
     if (instance.loader === 'vanilla' && quickMode === 'none') {
       worlds = [];
       return;
@@ -117,11 +121,25 @@
   });
 
   const isHorizon = $derived(instance.edition === 'horizon');
+  const isBedrock = $derived(instance.edition === 'bedrock');
   const horizonInfo = $derived(app.editions.find((e) => e.id === 'horizon') ?? null);
+  const bedrockInfo = $derived(app.editions.find((e) => e.id === 'bedrock') ?? null);
 </script>
 
 <div class="overview">
   <div class="ov-main">
+    {#if isBedrock}
+      <section class="card ov-card">
+        <div class="ov-card-head">
+          <h3><Info size={16} /> {t.editions.bedrock}</h3>
+        </div>
+        <p class="muted ov-hint">{t.editions.bedrockDirect}</p>
+        <p class="muted ov-hint">{t.instance.overview.bedrockShared}</p>
+        <div class="qp-play">
+          <PlayButton {instance} size="md" />
+        </div>
+      </section>
+    {:else}
     <section class="card ov-card">
       <div class="ov-card-head">
         <h3><Rocket size={16} /> {t.instance.overview.quickPlay}</h3>
@@ -196,6 +214,7 @@
         {/if}
       </div>
     </section>
+    {/if}
 
     <section class="card ov-card">
       <div class="ov-card-head">
@@ -284,6 +303,17 @@
             <div>
               <dt>{t.instance.overview.gameDir}</dt>
               <dd class="wrap mono-sm">{horizonInfo.gameHome}</dd>
+            </div>
+          {/if}
+        {:else if isBedrock}
+          <div>
+            <dt>{t.instance.overview.edition}</dt>
+            <dd><span class="badge badge-gold">{t.editions.bedrock}</span></dd>
+          </div>
+          {#if bedrockInfo?.version}
+            <div>
+              <dt>{t.instance.overview.bedrockStoreVersion}</dt>
+              <dd class="mono-sm">{bedrockInfo.version}</dd>
             </div>
           {/if}
         {:else}

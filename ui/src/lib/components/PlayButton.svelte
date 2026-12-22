@@ -2,6 +2,7 @@
   import { Play, Square, Loader2, Rocket, CircleStop } from 'lucide-svelte';
   import type { Instance } from '../api/types';
   import { app } from '../stores/app.svelte';
+  import { toasts } from '../stores/toasts.svelte';
   import { fmt, t } from '../i18n';
   import ProgressRing from './ProgressRing.svelte';
 
@@ -13,6 +14,7 @@
 
   const phase = $derived(app.phases[instance.id] ?? 'idle');
   const taskId = $derived(app.launchTask[instance.id] ?? null);
+  const bedrock = $derived(instance.edition === 'bedrock');
   const progress = $derived(app.progressFor(taskId));
   const fraction = $derived(progress ? Math.max(0.04, Math.min(1, progress.fraction)) : 0);
   const busy = $derived(
@@ -39,6 +41,10 @@
   });
 
   function onClick() {
+    if (bedrock && running) {
+      toasts.info(t.play.bedrockCloseHint);
+      return;
+    }
     if (phase === 'idle') {
       const opts = quickPlay ? { quickPlay } : undefined;
       void app.launch(instance.id, opts);
@@ -56,7 +62,7 @@
   onclick={onClick}
   disabled={phase === 'stopping'}
   aria-label="{label} — {instance.name}"
-  title={running ? t.play.stop : busy ? t.common.cancel : t.play.play}
+  title={bedrock && running ? t.play.bedrockCloseHint : running ? t.play.stop : busy ? t.common.cancel : t.play.play}
 >
   {#if phase === 'downloading'}
     <span class="play-fill" style="--value:{fraction}" aria-hidden="true"></span>

@@ -31,6 +31,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 open = "5"
 
 [features]
-default = ["horizon"]
+default = ["horizon", "bedrock"]
+# Embed the built front end instead of loading the dev server. `tauri build`
+# enables this; we also use it for the standalone dev-mode executable.
+custom-protocol = ["tauri/custom-protocol"]
 horizon = ["launcher-core/horizon"]
 bedrock = ["launcher-core/bedrock"]

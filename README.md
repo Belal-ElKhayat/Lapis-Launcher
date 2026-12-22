@@ -17,7 +17,7 @@ A modern, cross-platform desktop launcher for **Minecraft: Java Edition**, built
 - **Four themes** — Lapis (default), Midnight, Ember and Daylight, with accent colour choices.
 - **Motion with respect for the user** — page transitions, staggered entrances, Play button states, animated progress and toasts. Animations can be set to Full, Reduced or Off; the OS reduced-motion setting is followed too.
 - **Mock mode** — the full UI runs in a browser with fake data and no backend (`VITE_MOCK=1`). This is the fastest way to try the app.
-- **Editions** — Java Edition is fully supported. **Horizon** (Minecraft rewritten in Rust) is detected from an existing Horizon install and launched directly as `horizon-client` without opening the Horizon launcher; no Horizon files are bundled and the user's own prepared install is required. Bedrock Edition is shown as coming soon.
+- **Editions** — Java Edition is fully supported. **Horizon** (Minecraft rewritten in Rust) is detected from an existing Horizon install and launched directly as `horizon-client` without opening the Horizon launcher; no Horizon files are bundled and the user's own prepared install is required. **Bedrock Edition** is supported on Windows as a launch-only shortcut: Lapis detects the installed Microsoft Store copy and starts it with its own Xbox account and worlds. Lapis cannot install, isolate or sign in to Bedrock.
 
 ## Quick test (no Java, no Minecraft, no sign-in)
 

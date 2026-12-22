@@ -60,7 +60,7 @@ flowchart LR
 - **`instances/`** — instance records in SQLite, isolated folders, zip import/export, worlds, screenshots, mods, resource packs.
 - **`modrinth/`** — Modrinth API models and installation of projects into an instance.
 - **`launch/`** — builds the JVM command line, spawns the game, streams output and reports exit.
-- **`editions/`** — the `Edition` trait and structured edition catalog. `JavaEdition` is fully wired. `HorizonEdition` detects an installed, prepared Horizon game under `horizon-launcher/versions/<tag>` and launches `horizon-client` directly (own args, optional short-lived session file, shared game home); see [HORIZON_PLAN.md](HORIZON_PLAN.md). `BedrockEdition` is still a "not implemented" stub reported as coming soon.
+- **`editions/`** — the `Edition` trait and structured edition catalog. `JavaEdition` is fully wired. `HorizonEdition` detects an installed, prepared Horizon game under `horizon-launcher/versions/<tag>` and launches `horizon-client` directly (own args, optional short-lived session file, shared game home); see [HORIZON_PLAN.md](HORIZON_PLAN.md). `BedrockEdition` detects the Microsoft Store package through the per-user package registry and activates it by AUMID on Windows (launch-only, no arguments or account handling); see [BEDROCK_PLAN.md](BEDROCK_PLAN.md).
 - **`paths.rs`** — data directories. If a `portable` file sits next to the executable, data lives in `./data`; otherwise the OS app-data directories are used.
 - **`brand.rs`** — the product name, version and disclaimer in one place.
 

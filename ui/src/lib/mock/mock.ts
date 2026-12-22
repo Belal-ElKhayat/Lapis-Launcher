@@ -320,6 +320,23 @@ const instances: Instance[] = [
     notes:
       'Minecraft Java Edition rewritten in Rust. Lapis starts horizon-client directly without opening the Horizon launcher.',
   }),
+  mkInstance({
+    id: 'inst-bedrock',
+    name: 'Bedrock 1.21.50',
+    icon: '🧱',
+    accent: '#e8663c',
+    edition: 'bedrock',
+    mcVersion: '1.21.50.7',
+    loader: 'vanilla',
+    group: 'Store',
+    tags: ['windows', 'store'],
+    createdAt: iso(6),
+    lastPlayedAt: iso(3, 2),
+    playtimeSecs: 3 * 3600 + 1200,
+    sortOrder: 8,
+    notes:
+      'Microsoft Store copy. Worlds and Xbox sign-in are shared with the installed game; Lapis only starts it.',
+  }),
 ];
 
 const mods: Record<string, InstalledMod[]> = {
@@ -453,6 +470,17 @@ const HORIZON_LOG = [
   '[12:05:02] [INFO] Steve joined the game',
   '[12:05:04] [INFO] [CHAT] <Steve> this runs in Rust!',
   '[12:07:45] [INFO] Stopping!',
+];
+
+const BEDROCK_LOG = [
+  '[12:04:11] [INFO] Minecraft: Bedrock Edition (Microsoft Store package)',
+  '[12:04:11] [INFO] Activated by Lapis Launcher; no arguments or session files are passed',
+  '[12:04:12] [INFO] Xbox sign-in handled by Minecraft: LapisPlayer',
+  '[12:04:12] [INFO] Data folder: %LOCALAPPDATA%\\Packages\\Microsoft.MinecraftUWP_8wekyb3d8bbwe\\LocalState',
+  '[12:04:13] [INFO] Renderer: RenderDragon',
+  '[12:04:15] [INFO] Loading world "Bedrock World"',
+  '[12:05:02] [INFO] Steve joined the game',
+  '[12:07:45] [INFO] Closing Minecraft',
 ];
 
 function savedLogs(instanceId: string): LogEntry[] {
@@ -1044,18 +1072,22 @@ function simulateLaunch(instanceId: string, accountId: string): string {
   const launchTimers: number[] = [];
   runningLaunch.set(instanceId, { instanceId, accountId, timers: launchTimers });
   const isHorizon = inst.edition === 'horizon';
+  const isBedrock = inst.edition === 'bedrock';
+  const isStoreEdition = isHorizon || isBedrock;
 
   emitConsole(
     instanceId,
     'system',
     isHorizon
       ? `Starting horizon-client directly (Horizon · Minecraft ${inst.mcVersion})…`
-      : `Preparing to launch ${inst.name} (Minecraft ${inst.mcVersion})…`
+      : isBedrock
+        ? `Opening Minecraft: Bedrock Edition from the Microsoft Store…`
+        : `Preparing to launch ${inst.name} (Minecraft ${inst.mcVersion})…`
   );
 
-  // Download check phase (Horizon needs no downloads)
+  // Download check phase (Store editions need no downloads)
   const downStart = performance.now();
-  const downDuration = isHorizon ? 450 : 3000;
+  const downDuration = isStoreEdition ? 450 : 3000;
   const downTick = () => {
     if (!runningLaunch.has(instanceId)) return;
     const t = Math.min(1, (performance.now() - downStart) / downDuration);
@@ -1063,20 +1095,24 @@ function simulateLaunch(instanceId: string, accountId: string): string {
       taskId,
       label: isHorizon
         ? 'Checking Horizon install'
-        : t < 0.25
-          ? 'Checking libraries and assets'
-          : 'Downloading missing files',
+        : isBedrock
+          ? 'Checking the Microsoft Store install'
+          : t < 0.25
+            ? 'Checking libraries and assets'
+            : 'Downloading missing files',
       stage: 'download',
       bytesDone: Math.round(12_400_000 * t),
       bytesTotal: 12_400_000,
       filesDone: Math.round(38 * t),
       filesTotal: 38,
       currentFile:
-        !isHorizon && t < 0.98
+        !isStoreEdition && t < 0.98
           ? 'assets/objects/1f/1f4a3c9e8b7d2a6c5e0f9b1d3a7c8e2f4b6d8a0c'
           : isHorizon
             ? 'horizon-client.exe'
-            : null,
+            : isBedrock
+              ? 'Microsoft.MinecraftUWP'
+              : null,
       bytesPerSec: 8_200_000 * (0.9 + Math.random() * 0.2),
       etaSecs: (1 - t) * 1.5,
       fraction: t * 0.45,
@@ -1091,7 +1127,7 @@ function simulateLaunch(instanceId: string, accountId: string): string {
     if (!runningLaunch.has(instanceId)) return;
     emitProgress({
       taskId,
-      label: isHorizon ? 'Starting Horizon' : 'Starting Java',
+      label: isHorizon ? 'Starting Horizon' : isBedrock ? 'Opening Minecraft' : 'Starting Java',
       stage: 'launch',
       bytesDone: 12_400_000,
       bytesTotal: 12_400_000,
@@ -1128,7 +1164,7 @@ function simulateLaunch(instanceId: string, accountId: string): string {
         emitTask(info);
 
         const you = account?.username ?? 'Player';
-        const lines = (isHorizon ? HORIZON_LOG : LOG_SAMPLE).map((l) =>
+        const lines = (isHorizon ? HORIZON_LOG : isBedrock ? BEDROCK_LOG : LOG_SAMPLE).map((l) =>
           l.replace('LapisPlayer', you)
         );
         // Game log starts up over ~2.5 s
@@ -1201,11 +1237,11 @@ function editionCatalog(): EditionInfo[] {
       id: 'bedrock',
       displayName: 'Minecraft: Bedrock Edition',
       experimental: true,
-      available: false,
-      implemented: false,
-      state: 'coming-soon',
-      detail: null,
-      version: null,
+      available: true,
+      implemented: true,
+      state: 'ready',
+      detail: 'Minecraft: Bedrock Edition 1.21.50.7 from the Microsoft Store',
+      version: '1.21.50.7',
       mcVersion: null,
       gamePath: null,
       resourcesPath: null,
@@ -1381,15 +1417,17 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const req = arg<Record<string, unknown>>(args, 'request') ?? {};
       const edition = String(req.edition ?? 'java');
       const isHorizon = edition === 'horizon';
-      const loader = isHorizon ? 'vanilla' : ((req.loader as LoaderKind) ?? 'vanilla');
+      const isBedrock = edition === 'bedrock';
+      const isStoreEdition = isHorizon || isBedrock;
+      const loader = isStoreEdition ? 'vanilla' : ((req.loader as LoaderKind) ?? 'vanilla');
       const now = new Date().toISOString();
       const inst = mkInstance({
         id: uid('inst'),
         edition,
         name: String(req.name ?? 'New instance'),
-        mcVersion: isHorizon ? '26.3' : String(req.mcVersion ?? '1.21.1'),
+        mcVersion: isHorizon ? '26.3' : isBedrock ? '1.21.50.7' : String(req.mcVersion ?? '1.21.1'),
         loader,
-        loaderVersion: isHorizon ? null : ((req.loaderVersion as string | null) ?? null),
+        loaderVersion: isStoreEdition ? null : ((req.loaderVersion as string | null) ?? null),
         icon: (req.icon as string | null) ?? null,
         accent: (req.accent as string | null) ?? null,
         memoryMb: Number(req.memoryMb ?? settings.defaultMemoryMb),
@@ -1501,7 +1539,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
       const instanceId = String(arg<string>(args, 'instanceId'));
       const inst = instances.find((i) => i.id === instanceId);
       if (!inst) throw new ApiError('not-found', 'Instance not found');
-      if (inst.edition === 'horizon') {
+      if (inst.edition === 'horizon' || inst.edition === 'bedrock') {
+        const store = inst.edition === 'bedrock';
         return simulateTask({
           kind: 'install',
           label: `Checking ${inst.name}`,
@@ -1509,7 +1548,15 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
           durationMs: 280,
           totalBytes: 0,
           filesTotal: 1,
-          stages: [{ until: 1, stage: 'done', label: 'Horizon install is already prepared' }],
+          stages: [
+            {
+              until: 1,
+              stage: 'done',
+              label: store
+                ? 'Microsoft Store install is already available'
+                : 'Horizon install is already prepared',
+            },
+          ],
           onDone: () => {},
         });
       }
@@ -1542,6 +1589,8 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     }
     case 'kill_game': {
       const instanceId = String(arg<string>(args, 'instanceId'));
+      const inst = instances.find((i) => i.id === instanceId);
+      if (inst?.edition === 'bedrock') return null;
       if (runningLaunch.has(instanceId)) {
         emitConsole(instanceId, 'system', 'Stop requested — closing the game…');
         finishLaunch(instanceId, 0, false);
