@@ -14,9 +14,11 @@
 
 6. **Bedrock is launch-only and Windows-only.** Lapis does not install, download or sign in to Bedrock. It detects the installed Microsoft Store package and activates it; the game keeps its own Xbox account, worlds and data folder, so Bedrock shortcuts are not isolated and have no quick play, mod or log management. Stopping a running Bedrock game from Lapis is deliberately disabled (close it in the game to avoid losing a world). See [BEDROCK_PLAN.md](BEDROCK_PLAN.md).
 
-6. **Edit fields for some instance settings save on blur or Enter.** Clicking away is needed before the value is persisted in a few places (About box, group, tags).
+7. **Edit fields for some instance settings save on blur or Enter.** Clicking away is needed before the value is persisted in a few places (About box, group, tags).
 
-7. **Forge and NeoForge installers require Java on the machine** to run the official installer jar. The launcher does not bundle a JRE for the installer step.
+8. **Forge and NeoForge installers require Java on the machine** to run the official installer jar. The launcher does not bundle a JRE for the installer step.
+
+9. **Portable builds need `WebView2Loader.dll` beside the executable.** On the Windows GNU toolchain the WebView2 loader is linked dynamically, so moving only `lapis-launcher.exe` to another machine fails with "WebView2Loader.dll was not found". The release zip includes the DLL; keep both files together. The WebView2 Runtime itself must also be installed (it ships with Windows 11 and most Windows 10 systems).
 
 ## Warnings that do not affect behaviour
 

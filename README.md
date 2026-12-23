@@ -32,7 +32,7 @@
 
 ## Download
 
-Windows builds are attached to the [releases page](https://github.com/Belal-ElKhayat/Lapis-Launcher/releases). The executable is unsigned, so Windows may warn: choose **More info** → **Run anyway**, and verify the published SHA-256 hash first.
+Windows builds are attached to the [releases page](https://github.com/Belal-ElKhayat/Lapis-Launcher/releases) as a zip. Extract all files and keep `lapis-launcher.exe` and `WebView2Loader.dll` in the same folder: the launcher will not start without the DLL (the WebView2 Runtime is also required, and ships with Windows 11). The executable is unsigned, so Windows may warn: choose **More info** → **Run anyway**, and verify the published SHA-256 hash first.
 
 ## Features
 
@@ -177,6 +177,8 @@ $env:LAPIS_DEV_UNLOCK_OFFLINE = "1"; npm run tauri dev
 ```
 
 While active, the Accounts screen shows "Developer mode: offline gate bypassed (debug build only)". Release builds compile the bypass out: the variable is never read and the gate stays locked. The implementation is in `crates/launcher-core/src/accounts/offline.rs` behind `#[cfg(debug_assertions)]`.
+
+The debug executable also needs `WebView2Loader.dll` next to it. Cargo copies it into `target/debug/`; if you share the exe with someone, include the DLL (or run it from that folder).
 
 ## Documentation
 
